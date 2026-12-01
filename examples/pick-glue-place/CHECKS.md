@@ -13,47 +13,36 @@ rules:
 - between: [endsheet, stack]
   min_mm: 0.0
   window: [0, 75]
-  why: sheet sits on stack until lifted
 - between: [vacuum_plate, stack]
   min_mm: 0.1
   window: [330, 75]
-  why: plate lands on top sheet at pick
 - between: [endsheet, stack_fence]
   min_mm: 1.0
   window: [0, 75]
-  why: fence is the side lay; sheet registers 2 mm off it
 - between: [endsheet, nozzle_body]
   min_mm: 0.5
   window: [100, 160]
-  why: designed 1.0 mm glue gap
 - between: [vacuum_plate, nozzle_body]
   min_mm: 0.5
   window: [100, 160]
-  why: plate passes over nozzle during glue pass
 - between: [endsheet, signature]
   min_mm: 0.0
   window: [200, 245]
-  why: placement contact
 - between: [endsheet, signature_backstop]
   min_mm: 1.0
   window: [185, 250]
-  why: sheet registers 2 mm off backstop
 - between: [vacuum_plate, signature]
   min_mm: 0.1
   window: [200, 265]
-  why: plate presses sheet onto signature
 - between: [vacuum_plate, endsheet_placed]
   min_mm: 0.0
   window: [215, 270]
-  why: plate on placed sheet during press
 - between: [endsheet, side_guide_l]
   min_mm: 0.5
   window: [0, 75]
-  why: 'side lays: sheet registers 1 mm off each guide'
 - between: [endsheet, side_guide_r]
   min_mm: 0.5
   window: [0, 75]
-  why: side lays
 guided_pairs:
 - [carriage, beam]
 - [z_slide, z_module]
@@ -70,10 +59,8 @@ max_speed_at_port_mm_s: 5
 ## Product hand-offs between frames: position and velocity matching
 
 ```yaml
-- {id: HO-PICK, from: 'port:pick', to: carrier, at: vacuum.on, tol_mm: 0.3, vel_tol_mm_s: 5, note: stack -> vacuum
-    plate}
-- {id: HO-PLACE, from: carrier, to: 'port:place', at: vacuum.off, tol_mm: 0.3, vel_tol_mm_s: 5, note: vacuum plate
-    -> book (port follows the per-book offset)}
+- {id: HO-PICK, from: 'port:pick', to: carrier, at: vacuum.on, tol_mm: 0.3, vel_tol_mm_s: 5}
+- {id: HO-PLACE, from: carrier, to: 'port:place', at: vacuum.off, tol_mm: 0.3, vel_tol_mm_s: 5}
 ```
 
 ## Glue bead position and nozzle gap

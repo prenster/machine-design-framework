@@ -15,7 +15,11 @@ Procedure:
    - Process: is the product held at every instant? Failure modes (double, missing, skew, jam) detected?
    - Cycle: margins at min/max speed; operations during acceleration; tight valve windows; reliance on assumed delays.
    - Checks: anything the design depends on that no check covers. Any clearance rule, window or tolerance that looks loosened to pass (check git log/blame).
-   - Assumptions: which PASS verdicts rest on unmeasured parameters; is each test cheap and decisive.
+   - Assumptions: read the NOT VERIFIED summary; is each settling test cheap and decisive; is any `assumed`
+     number one the chief engineer could simply confirm or estimate (ask list)?
+   - Decisions (`python mdf.py decisions <project>`): for each decision recorded by Claude, does `said` (his
+     quoted words) actually support `meaning` and the unlocked change? Flag any that stretch his words, and
+     any check change since the last gate with no decision.
    - Catalog vs custom: custom parts without a reason.
    - Safety: hazards not in the risk assessment; energy isolation; setup modes.
    - Commits marked UNREVIEWED-TIER-B: re-derive their key decisions independently.

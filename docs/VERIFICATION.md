@@ -18,7 +18,8 @@ is making the checks cover what matters, and being honest about what they don't.
 | | CYC-LIMITS | Peak v/a within drive limits at max speed | analytic |
 | | VALVE-TIMING | Effective valve windows (ms delays → degrees) at min/nom/max speed | analytic |
 | Geometry | SWEEP-CLEARANCE | Planar side-view clearance over the cycle, with the **flexible** sheet | shapely |
-| | **SWEEP-3D** | Full 3D interference and clearance over the cycle, all speeds, product attached/released at the real valve times; moving-vs-moving across frames | build123d → FCL; exact overlap by manifold boolean |
+| | **SWEEP-3D** | Full 3D interference and clearance over the cycle, all speeds, product attached/released at the real valve times; moving-vs-moving across frames. Guided pairs (carriage on its rail) are exempt from the clearance gap only: any overlap beyond their declared `max_overlap_mm` (default 0) fails | build123d → FCL; exact overlap by manifold boolean |
+| | **SWEEP-3D-STATIC** | Parts fixed to the same frame (incl. two machine-fixed parts) checked once for overlap; intended overlaps only via `clearance.allowed_overlaps` with a reason (locked) | same |
 | Product | PROD-PICK / CARRY / PLACE | Grip before departure; slip limit during carry; release at rest on register | analytic |
 | | GLUE-BEAD | Glue on the product, in position, at the true gap (incl. sheet droop), all speeds | analytic + SHEET-DYN |
 | | **SHEET-DYN** | Overhang droop/oscillation from gravity, Z accelerations and air drag; feeds the deformed sheet into the sweep and glue checks | Euler-Bernoulli FE beam, Newmark integration |

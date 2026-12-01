@@ -9,7 +9,7 @@ from shapely.geometry import Polygon
 from .checks import FAIL, PASS, WARN, CheckResult, World
 from .project import Project
 
-RANK = {PASS: 0, "ACCEPTED": 0, "REVIEW": 1, "PENDING": 1, WARN: 2, FAIL: 3}
+RANK = {PASS: 0, "ACCEPTED": 0, "NOT VERIFIED": 1, "REVIEW": 1, "PENDING": 1, WARN: 2, FAIL: 3}
 
 
 def traceability(proj: Project, results: list[CheckResult]) -> list[dict]:
@@ -54,7 +54,19 @@ def assumption_audit(proj: Project) -> list[dict]:
     tests = {t["id"]: t for t in proj.data["tests"]["tests"]}
     rows = []
     for name, p in proj.data["params"]["params"].items():
-        if p.get("source") != "assumed":
+        src = p.get("source")
+        if src in ("user_estimate", "user_confirmed"):
+            did = p.get("decision")
+            dec = {d["id"]: d for d in (proj.data.get("decisions") or {}).get("decisions", [])}.get(did)
+            if not dec:
+                rows.append({"param": name, "value": p["value"], "unit": p.get("unit", ""), "status": FAIL,
+                             "note": f"{src} must cite a recorded decision (decisions.yaml); {did or 'none'} not found"})
+            elif src == "user_estimate":
+                rows.append({"param": name, "value": p["value"], "unit": p.get("unit", ""), "status": "PENDING",
+                             "note": f"estimate by {dec['by']} ({did})"
+                                     + (f"; bench test {p['calibrated_by']}" if p.get("calibrated_by") else "")})
+            continue
+        if src != "assumed":
             continue
         tid = p.get("calibrated_by")
         t = tests.get(tid) if tid else None

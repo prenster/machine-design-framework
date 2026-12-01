@@ -14,7 +14,8 @@ Then read `docs/PHILOSOPHY.md` once per session.
    `layout.yaml`, `params.yaml`, `tests.yaml`, and where present `bom.yaml`, `io_list.yaml`,
    `constraints.yaml`, `assembly3d.yaml` + `cad/`, `sil.yaml` + `plc/`.
 4. Run `python mdf.py verify <project dir>` (or `make verify P=...`) to see the current state before changing
-   anything. Use `python mdf.py ...` on Windows; it works everywhere.
+   anything. Use `python mdf.py ...` on Windows; it works everywhere. Once per new machine/laptop:
+   `python mdf.py doctor`.
 
 ## 2. Non-negotiable rules
 
@@ -28,10 +29,14 @@ Then read `docs/PHILOSOPHY.md` once per session.
    so and either write the check or add a physical test. Reasoning about geometry in your head is
    where mistakes come from: parts in the wrong place, product fed to the wrong spot, timing that only works at one speed.
 4. **Fix the design, never the check.** If a check fails, change geometry, timing or parts. Changing
-   a tolerance, clearance rule, window or limit to make a check pass requires the chief engineer's
-   explicit approval, recorded in the commit message.
-5. **Every assumed number names its test.** Any parameter with `source: assumed` must have
-   `calibrated_by: PT-xx`. A simulation PASS is only as good as its assumptions; the report lists them.
+   a tolerance, clearance rule, window or limit is the chief engineer's call: when he states it, record it
+   as a decision (rule 15). Never change one on your own to make a check pass.
+5. **Every number says where it came from, and guesses are labelled, not hidden.** Sources:
+   `requirement`, `datasheet`, `measured`, `derived`, `assumed` (your guess: must name `calibrated_by: PT-xx`),
+   `user_estimate` (the chief engineer's estimate) and `user_confirmed` (a fact he confirms from experience;
+   counts as settled without a bench test). Both user sources cite a `decision: D-xxx`.
+   A check that rests on a guess or an estimate reports **NOT VERIFIED** and names what would settle it;
+   it never prints PASS. Guesses are fine and necessary for design work; pretending they are proof is not.
 6. **Catalog first.** Use catalog (nameplate) components: Misumi, SEW, Festo, SMC, Schmalz, Bosch
    Rexroth, etc. A custom part needs a reason written next to it. No jury-rigged solutions.
 7. **Process before machine.** Do not design hardware for a station whose product states, ports and
@@ -51,24 +56,41 @@ Then read `docs/PHILOSOPHY.md` once per session.
 14. **Claim contract.** You may say "done", "passes", "fits" or "works" only after `make verify` has run on the
     exact files you are claiming about, and you quote its verdict. Install the hook once per clone (`make hooks`);
     it refuses commits whose last verify is stale or FAIL. (Why: docs/PRIOR_ART.md.)
-15. **Never approve checks.** `checks.lock` protects every check definition. Only a person runs
-    `make lock BY="<name>"`. You may write an unreviewed baseline (`make baseline`) when the human has approved a
-    specific change in conversation; it never counts as approval, and you say so in the commit. Never write
-    `acceptances.yaml` entries: acceptances come from the chief engineer.
+15. **The chief engineer's word unlocks a check; yours never does.** `checks.lock` protects every check
+    definition. When the chief engineer states a decision that changes one ("0.5 mm is fine"), you record it at once:
+    `python mdf.py decide <project> --by <name> --said "<his words, quoted>" --meaning "<plain language>" --unlocks <section>`.
+    That unlocks exactly that content; any later change to the section is blocked again. Then show him the
+    command's output verbatim (it says what is now allowed) and ask him to correct it if it is wrong.
+    - Only record what he actually said, about that specific value. "Looks good", "sure" or silence is not a
+      decision: ask one confirming question ("So the default clearance becomes 0.5 mm?").
+    - Never record a decision to make a check pass that he has not addressed.
+    - `python mdf.py decisions <project>` answers "did I unlock that?": every section, locked / unlocked by which
+      decision / changed without one.
+    - `mdf lock --by NAME` (a full re-approval) is still his to run. `mdf lock --upgrade` only converts an older
+      lock file and refuses if anything approved has changed; you may run it.
+    - Never write `acceptances.yaml` entries: acceptances come from the chief engineer.
 16. **Actuation preference** (`docs/ACTUATION.md`): mechanical cam > servo > pneumatic by default. Anything else
     carries an `actuation_reason`. Push back when a cam is the wrong tool; say why.
 17. **Intake before design.** A new machine or changed spec goes through the `mdf-intake` skill first.
 18. **Speed and format ranges, not points.** Every timing/motion claim must hold at min, nominal and max
     speed, and for every product variant in `params.yaml: variants` (smallest, nominal, largest product). Valve and sensor delays are fixed in milliseconds, so they shift in degrees as speed changes.
+19. **Ask the chief engineer before guessing in his territory.** Product, paper, adhesives, binder behaviour,
+    bindery practice, operator habits, what the host machine speaks: ask for his estimate or a confirmed fact
+    before writing `source: assumed`. Record his answer with `mdf decide ... --params <name>` and set the param to
+    `user_estimate` or `user_confirmed`. Bench tests are for what nobody in the room knows.
+20. **Gate reviewer.** At every gate run the `gate-reviewer` agent. If it is not offered as an agent type
+    (Claude Code was started outside the repo root, or before the file existed), start a general-purpose agent
+    whose instructions are the full text of `.claude/agents/gate-reviewer.md`, and say that you did so.
 
 ## 3. Definition of done (any design change)
 
-- `make verify` passes (PENDING physical tests and REVIEW items allowed; no FAIL).
+- `make verify` passes (PENDING physical tests, NOT VERIFIED results and REVIEW items allowed; no FAIL).
 - New or changed requirements are linked to checks or tests.
 - New assumptions have a calibrating test in `tests.yaml`.
 - You list for the human: (a) decisions you made that need review, (b) the physical tests still owed,
   (c) anything the checks do **not** cover (see `docs/VERIFICATION.md` coverage table), (d) the top of the
-  human action queue (DOWNLOAD / LOOKUP / TEST / QUOTE) from the report.
+  human action queue (DOWNLOAD / LOOKUP / TEST / QUOTE) from the report, (e) the NOT VERIFIED summary verify
+  prints ("what would settle them"), and (f) every decision you recorded this session, with its D-number.
 - Commit with a message that states what changed and the verify verdict.
 
 ## 4. Model-switch banner

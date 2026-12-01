@@ -34,7 +34,9 @@
               "datasheet",
               "measured",
               "assumed",
-              "derived"
+              "derived",
+              "user_estimate",
+              "user_confirmed"
             ]
           },
           "calibrated_by": {
@@ -50,6 +52,10 @@
           },
           "url": {
             "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "description": "decisions.yaml id that supplied this value (user_estimate / user_confirmed)"
           }
         },
         "allOf": [
@@ -64,6 +70,23 @@
             "then": {
               "required": [
                 "calibrated_by"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "source": {
+                  "enum": [
+                    "user_estimate",
+                    "user_confirmed"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "decision"
               ]
             }
           }

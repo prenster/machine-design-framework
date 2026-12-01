@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Chief engineer decisions, recorded from the conversation",
+  "type": "object",
+  "properties": {
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "date", "by", "said", "meaning", "recorded_by"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^D-[0-9]{3,}$"},
+          "date": {"type": "string"},
+          "by": {"type": "string", "description": "the person who decided"},
+          "said": {"type": "string", "description": "their words, quoted"},
+          "meaning": {"type": "string", "description": "plain language: what is now allowed or settled"},
+          "unlocks": {"type": "object", "additionalProperties": {"type": "string"},
+                      "description": "check-definition section -> fingerprint of the exact content approved"},
+          "changes": {"type": "array", "items": {"type": "string"}},
+          "params": {"type": "array", "items": {"type": "string"},
+                     "description": "parameters whose value this decision supplies (user_estimate / user_confirmed)"},
+          "requirements": {"type": "array", "items": {"type": "string"}},
+          "recorded_by": {"type": "string"},
+          "superseded_by": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

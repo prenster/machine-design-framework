@@ -33,7 +33,7 @@ def _utf8_relaunch() -> None:
     # Windows defaults to a legacy code page for files and the console; reports contain degree signs etc.
     if not sys.flags.utf8_mode:
         env = dict(os.environ, PYTHONUTF8="1")
-        sys.exit(subprocess.call([sys.executable, "-X", "utf8", *sys.argv], env=env))
+        sys.exit(subprocess.call([sys.executable, "-X", "utf8", *sys.argv], env=env, stdin=subprocess.DEVNULL))
 
 
 def _mdf(*args: str) -> int:
@@ -51,7 +51,7 @@ def main(argv: list[str]) -> int:
     if cmd == "install":
         return subprocess.call([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
     if cmd == "test":
-        return subprocess.call([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "tests/"])
+        return subprocess.call([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "tests/"], stdin=subprocess.DEVNULL)
     if cmd == "verify":
         if not rest or rest[0].startswith("-"):
             rest = [DEFAULT, *rest]
@@ -66,7 +66,7 @@ def main(argv: list[str]) -> int:
         return 1
     if cmd == "all":
         for step in (["test"], ["verify"], ["verify-broken"]):
-            rc = subprocess.call([sys.executable, "-X", "utf8", str(ROOT / "mdf.py"), *step])
+            rc = subprocess.call([sys.executable, "-X", "utf8", str(ROOT / "mdf.py"), *step], stdin=subprocess.DEVNULL)
             if rc != 0:
                 return rc
         return 0
@@ -74,10 +74,10 @@ def main(argv: list[str]) -> int:
         if not rest or rest[0].startswith("-"):
             rest = [DEFAULT, *rest]
         return _mdf("animate", *rest)
-    if cmd in ("plc", "checks", "new", "claimcheck"):
+    if cmd in ("plc", "checks", "new", "claimcheck", "decide", "decisions", "doctor"):
         return _mdf(cmd, *rest)
     if cmd == "lock":
-        if "--by" not in rest:
+        if "--by" not in rest and "--upgrade" not in rest:
             print('usage: python mdf.py lock PROJECT --by "<your name>"   (chief engineer, after reading PROJECT/CHECKS.md)')
             return 2
         return _mdf("lock", *rest)

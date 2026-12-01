@@ -41,7 +41,7 @@ def build(p: dict) -> dict:
         "carriage":           box(10, 140, 25, 35, 100, 160),
         "z_module":           box(50, 100, 35, 75, 45, 160),       # body bottom clears the bracket at full lift
         # ---- xz frame ----
-        "z_slide":            box(55, 95, 75, 85, 12, 90),
+        "z_slide":            box(55, 95, 75, 85, 20, 90),         # bolts onto the bracket top face (z=20)
         "z_bracket":          box(50, 100, -10, 85, 12, 20),
         "vacuum_plate":       box(5, L - 5, -90, 90, 0.15, 12),       # format part: sheet length - 10 mm
         "ejector":            box(115, 135, -60, -40, 12, 30),

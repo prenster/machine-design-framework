@@ -2,15 +2,16 @@ _note: Everything that defines what the checks demand. Approval = the chief engi
   after reading CHECKS.md. A lock without approved_by is an unreviewed baseline.
 approved_by: null
 approved_utc: null
+format: 2
 sections:
   acceptances: 74234e98afe7498f
   cad.expectations: 1d6e21e2141eab09
   cam.limits: 691528175571f257
   constraints: 633cf7e42d1f2905
   interfaces.timing: e01dda340f6d993a
-  layout.clearance: 9e556783b46d865c
+  layout.clearance: e0046316144e49e2
   layout.glue.spec: 5f9dffbc71441314
-  layout.handoffs: af1ac7eed7ebf77c
+  layout.handoffs: 28f0c891ee5d75db
   layout.ports: 40e0bef2b2e019e2
   params.requirement: fee49dc22a5716dc
   requirements: 98bd0ae386f2df17
@@ -106,7 +107,6 @@ values:
       - endsheet
       - stack
       min_mm: 0.0
-      why: sheet sits on stack until lifted
       window:
       - 0
       - 75
@@ -114,7 +114,6 @@ values:
       - vacuum_plate
       - stack
       min_mm: 0.1
-      why: plate lands on top sheet at pick
       window:
       - 330
       - 75
@@ -122,7 +121,6 @@ values:
       - endsheet
       - stack_fence
       min_mm: 1.0
-      why: fence is the side lay; sheet registers 2 mm off it
       window:
       - 0
       - 75
@@ -130,7 +128,6 @@ values:
       - endsheet
       - nozzle_body
       min_mm: 0.5
-      why: designed 1.0 mm glue gap
       window:
       - 100
       - 160
@@ -138,7 +135,6 @@ values:
       - vacuum_plate
       - nozzle_body
       min_mm: 0.5
-      why: plate passes over nozzle during glue pass
       window:
       - 100
       - 160
@@ -146,7 +142,6 @@ values:
       - endsheet
       - signature
       min_mm: 0.0
-      why: placement contact
       window:
       - 200
       - 245
@@ -154,7 +149,6 @@ values:
       - endsheet
       - signature_backstop
       min_mm: 1.0
-      why: sheet registers 2 mm off backstop
       window:
       - 185
       - 250
@@ -162,7 +156,6 @@ values:
       - vacuum_plate
       - signature
       min_mm: 0.1
-      why: plate presses sheet onto signature
       window:
       - 200
       - 265
@@ -170,7 +163,6 @@ values:
       - vacuum_plate
       - endsheet_placed
       min_mm: 0.0
-      why: plate on placed sheet during press
       window:
       - 215
       - 270
@@ -178,7 +170,6 @@ values:
       - endsheet
       - side_guide_l
       min_mm: 0.5
-      why: 'side lays: sheet registers 1 mm off each guide'
       window:
       - 0
       - 75
@@ -186,7 +177,6 @@ values:
       - endsheet
       - side_guide_r
       min_mm: 0.5
-      why: side lays
       window:
       - 0
       - 75
@@ -203,14 +193,12 @@ values:
   - at: vacuum.on
     from: port:pick
     id: HO-PICK
-    note: stack -> vacuum plate
     to: carrier
     tol_mm: 0.3
     vel_tol_mm_s: 5
   - at: vacuum.off
     from: carrier
     id: HO-PLACE
-    note: vacuum plate -> book (port follows the per-book offset)
     to: port:place
     tol_mm: 0.3
     vel_tol_mm_s: 5

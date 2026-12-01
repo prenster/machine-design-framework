@@ -286,13 +286,13 @@ def _eval(node, ns):
     raise ValueError(f"unsupported expression element {type(node).__name__}")
 
 
-def namespace(proj: Project) -> dict:
+def namespace(proj: Project, axis=None) -> dict:
     parts = parts_by_id(proj)
-    part_ns = {pid: {k: (v["value"] if isinstance(v, dict) else v) for k, v in p.get("specs", {}).items()}
-               for pid, p in parts.items()}
+    from .project import values
+    part_ns = {pid: values(proj, "spec", pid, p.get("specs", {})) for pid, p in parts.items()}
     for pid, p in parts.items():
         part_ns[pid]["qty"] = p.get("qty", 1)
-    params = {k: v["value"] for k, v in proj.data["params"]["params"].items()}
+    params = values(proj)
     cph = proj.speeds[-1][1]
     budget = SimpleNamespace()
     budget.current_24v_a = sum(float(_spec(p, "supply_24v_current_a") or 0) * p.get("qty", 1) for p in parts.values())
@@ -307,7 +307,7 @@ def namespace(proj: Project) -> dict:
     for p in parts.values():
         air += float(_spec(p, "air_consumption_nl_min_continuous") or 0) * p.get("qty", 1)
     budget.air_nl_min = air
-    return {"part": part_ns, "param": params, "axis": axis_derived(proj), "budget": budget,
+    return {"part": part_ns, "param": params, "axis": axis if axis is not None else axis_derived(proj), "budget": budget,
             "cycles_per_s_max": cph / 3600.0, "cph_max": cph}
 
 
@@ -315,27 +315,37 @@ def check_constraints(proj: Project) -> list[CheckResult]:
     cons = proj.data.get("constraints", {}).get("constraints", [])
     if not cons:
         return []
-    ns = namespace(proj)
+    from .project import tracking
+    with tracking() as r_axis:
+        ax = axis_derived(proj)
+    with tracking() as r_budget:
+        ns = namespace(proj, ax)
     results = []
     for c in cons:
-        try:
-            tree = ast.parse(c["expr"], mode="eval")
-            ok = bool(_eval(tree, ns))
-            detail = []
-            body = tree.body
-            if isinstance(body, ast.Compare) and len(body.comparators) == 1:
-                lhs = _eval(body.left, ns)
-                rhs = _eval(body.comparators[0], ns)
-                detail.append(f"{c['expr']}  ->  {lhs:,.4g} vs {rhs:,.4g}"
-                              if isinstance(lhs, (int, float)) and isinstance(rhs, (int, float))
-                              else f"{c['expr']}  ->  {lhs!r} vs {rhs!r}")
-            status = PASS if ok else FAIL
-            summary = c.get("text", c["expr"])
-            if not ok and c.get("fail_message"):
-                detail.insert(0, c["fail_message"])
-        except (KeyError, ValueError, ZeroDivisionError, TypeError) as e:
-            status, summary, detail = FAIL, c.get("text", c["expr"]), [f"cannot evaluate: {e}"]
-        results.append(CheckResult(c["id"], status, summary, detail))
+        own = set()
+        if "axis" in c["expr"]:
+            own |= r_axis
+        if "budget" in c["expr"]:
+            own |= r_budget
+        with tracking() as r_c:
+            try:
+                tree = ast.parse(c["expr"], mode="eval")
+                ok = bool(_eval(tree, ns))
+                detail = []
+                body = tree.body
+                if isinstance(body, ast.Compare) and len(body.comparators) == 1:
+                    lhs = _eval(body.left, ns)
+                    rhs = _eval(body.comparators[0], ns)
+                    detail.append(f"{c['expr']}  ->  {lhs:,.4g} vs {rhs:,.4g}"
+                                  if isinstance(lhs, (int, float)) and isinstance(rhs, (int, float))
+                                  else f"{c['expr']}  ->  {lhs!r} vs {rhs!r}")
+                status = PASS if ok else FAIL
+                summary = c.get("text", c["expr"])
+                if not ok and c.get("fail_message"):
+                    detail.insert(0, c["fail_message"])
+            except (KeyError, ValueError, ZeroDivisionError, TypeError) as e:
+                status, summary, detail = FAIL, c.get("text", c["expr"]), [f"cannot evaluate: {e}"]
+        results.append(CheckResult(c["id"], status, summary, detail, data={"_own_reads": own | r_c}))
     return results
 
 
@@ -395,4 +405,12 @@ def check_io(proj: Project) -> list[CheckResult]:
 def run_bom(proj: Project) -> list[CheckResult]:
     if "bom" not in proj.data:
         return []
-    return check_interfaces(proj) + check_xref(proj) + check_sizing(proj) + check_constraints(proj) + check_io(proj)
+    from .project import tracking
+    out = []
+    for fn in (check_interfaces, check_xref, check_sizing, check_constraints, check_io):
+        with tracking() as r:
+            res = fn(proj)
+        for x in res:
+            x.data.setdefault("_own_reads", r)
+        out += res
+    return out

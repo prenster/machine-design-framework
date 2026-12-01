@@ -29,6 +29,7 @@ def main(argv=None) -> int:
     lk = sub.add_parser("lock", help="approve current check definitions (chief engineer only)")
     lk.add_argument("project")
     lk.add_argument("--by", default=None, help="approver's name (a person). Omit to write an unreviewed baseline.")
+    lk.add_argument("--upgrade", action="store_true", help="convert an older lock file; keeps the approval, changes nothing approved")
     ck = sub.add_parser("checks", help="print the current check definitions in readable form (for review)")
     ck.add_argument("project")
     an = sub.add_parser("animate", help="render the machine cycle to MP4 (3D + timing strip)")
@@ -41,7 +42,50 @@ def main(argv=None) -> int:
     nw.add_argument("dest")
     cc = sub.add_parser("claimcheck", help="fail unless the last verify is current and not FAIL")
     cc.add_argument("projects", nargs="+")
+    dc = sub.add_parser("decide", help="record a chief-engineer decision from the conversation (may unlock checks)")
+    dc.add_argument("project")
+    dc.add_argument("--by", required=True, help="the person who decided")
+    dc.add_argument("--said", required=True, help="their words, quoted")
+    dc.add_argument("--meaning", required=True, help="plain language: what is now allowed or settled")
+    dc.add_argument("--unlocks", nargs="*", default=[], help="check-definition sections this decision changes")
+    dc.add_argument("--params", nargs="*", default=[], help="parameters whose value this decision supplies")
+    dc.add_argument("--requirements", nargs="*", default=[])
+    ds = sub.add_parser("decisions", help="what is locked, what was unlocked by which decision, what changed without one")
+    ds.add_argument("project")
+    sub.add_parser("doctor", help="check this install: Python packages, ffmpeg, git hook, gate-reviewer agent")
     args = ap.parse_args(argv)
+
+    if args.cmd == "doctor":
+        from .doctor import doctor
+        return doctor()
+    if args.cmd == "decide":
+        from .integrity import record_decision
+        try:
+            _, rep = record_decision(load(args.project), args.by, args.said, args.meaning, args.unlocks,
+                                     args.params, args.requirements)
+        except ValueError as e:
+            print(f"NOT RECORDED: {e}")
+            return 2
+        print("\n".join(rep))
+        return 0
+    if args.cmd == "decisions":
+        from .integrity import _decisions, lock_state
+        proj = load(args.project)
+        print(f"Check definitions for {proj.root.name}:")
+        for title, sec, state, det in lock_state(proj):
+            print(f"  [{state:8}] {title}\n             {det}")
+        ds_ = _decisions(proj)
+        print(f"\nDecisions on record: {len(ds_)}")
+        for d in ds_:
+            extra = []
+            if d.get("unlocks"):
+                extra.append("unlocks " + ", ".join(d["unlocks"]))
+            if d.get("params"):
+                extra.append("supplies " + ", ".join(d["params"]))
+            sup = f"  (superseded by {d['superseded_by']})" if d.get("superseded_by") else ""
+            print(f"  {d['id']} {d['date']} {d['by']}: \"{d['said']}\"{sup}\n      -> {d['meaning']}"
+                  + (f"  [{'; '.join(extra)}]" if extra else ""))
+        return 0
 
     if args.cmd == "animate":
         from .animate import animate
@@ -69,7 +113,10 @@ def main(argv=None) -> int:
         print(f"scaffolded {dest}")
         return 0
     if args.cmd == "lock":
-        from .integrity import write_lock
+        from .integrity import upgrade_lock, write_lock
+        if args.upgrade:
+            print(upgrade_lock(load(args.project)))
+            return 0
         path = write_lock(load(args.project), args.by)
         print(f"wrote {path} and CHECKS.md " + (f"(approved by {args.by})" if args.by else "(UNREVIEWED baseline)"))
         return 0
@@ -144,6 +191,9 @@ def _verify_one(args, variant, out, verdicts, all_results) -> int:
             print(f"(3D preview skipped: {e})")
     for r in results:
         print(f"[{r.status:4}] {r.check_id:16} {r.speed or '':4} {r.summary}")
+        if r.status == "NOT VERIFIED":
+            print("         - rests on: " + "; ".join(g.split(":")[0] for g in r.data.get("unproven", [])))
+            continue
         if r.status not in ("PASS", "ACCEPTED"):
             for d in r.details:
                 if not d.startswith(("tightest OK", "t=")) and "-> effective" not in d:
@@ -151,6 +201,19 @@ def _verify_one(args, variant, out, verdicts, all_results) -> int:
     for t in trace:
         if t["status"] != "PASS":
             print(f"[{t['status']:4}] {t['id']:16} {t['note']}")
+    nv = [r for r in results if r.status == "NOT VERIFIED"]
+    if nv:
+        import re as _re
+        settle = {}
+        for r in nv:
+            for g in r.data.get("unproven", []):
+                m = _re.search(r"bench test (PT-[0-9]+)", g)
+                key = m.group(1) if m else g.split(":")[0]
+                settle.setdefault(key, set()).add(r.check_id)
+        print(f"\n{len(nv)} results found no problem but are NOT VERIFIED (they rest on unconfirmed numbers).")
+        print("What would settle them, most results first:")
+        for k, ids in sorted(settle.items(), key=lambda kv: -len(kv[1]))[:8]:
+            print(f"  {k}: {len(ids)} checks ({', '.join(sorted(ids)[:5])}{', ...' if len(ids) > 5 else ''})")
     pending = sum(1 for a in audit if a["status"] == "PENDING")
     print(f"\n{pending} assumed parameters awaiting physical calibration (see report).")
     kinds = {}

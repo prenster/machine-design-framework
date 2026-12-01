@@ -197,3 +197,133 @@ def test_per_book_value_must_be_sampled_before_blend():
     p.cycle["sensors"]["host_spine"]["check_at"] = 160          # after the 150 deg blend start: too late
     r = check_line(p)[0]
     assert r.status == FAIL and any("blend starts" in d for d in r.details)
+
+
+# ---------------------------------------------------------------- 3D overlap (guided and same-frame pairs)
+def _example_copy(tmp_path, cad_edit=None):
+    dst = tmp_path / "st"
+    shutil.copytree(EXAMPLE, dst, ignore=shutil.ignore_patterns("build"))
+    if cad_edit:
+        f = dst / "cad" / "station.py"
+        src = f.read_text()
+        assert cad_edit[0] in src
+        f.write_text(src.replace(cad_edit[0], cad_edit[1]))
+    return load(dst, "nominal")
+
+
+def _3d(p):
+    from mdf.sweep3d import run_3d
+    return {(r.check_id, r.speed): r for r in run_3d(p)}
+
+
+def test_guided_pair_penetration_is_caught(tmp_path):
+    """Field report: a lift unit overlapped its own guide by 8.75 mm and every check passed."""
+    p = _example_copy(tmp_path, ('box(55, 95, 75, 85, 20, 90)', 'box(55, 95, 66.25, 85, 20, 90)'))
+    res = _3d(p)
+    r = res[("SWEEP-3D", "speed_nom_cph")]
+    assert r.status == FAIL
+    assert any("GUIDED PAIR OVERLAPS (8.75 mm deep" in d for d in r.details)
+
+
+def test_same_frame_overlap_is_caught(tmp_path):
+    p = _example_copy(tmp_path, ('box(55, 95, 75, 85, 20, 90)', 'box(55, 95, 75, 85, 12, 90)'))
+    r = _3d(p)[("SWEEP-3D-STATIC", None)]
+    assert r.status == FAIL and "z_slide vs z_bracket" in r.details[0]
+
+
+def test_good_example_has_no_overlap(tmp_path):
+    res = _3d(_example_copy(tmp_path))
+    assert all(r.status == PASS for r in res.values())
+
+
+def test_decision_unlocks_exactly_what_was_decided(tmp_path):
+    from mdf.integrity import check_lock, record_decision, write_lock
+    dst = tmp_path / "proj"
+    shutil.copytree(EXAMPLE, dst, ignore=shutil.ignore_patterns("build"))
+    write_lock(load(dst, "nominal"), approved_by="test")
+    lay = dst / "layout.yaml"
+    lay.write_text(lay.read_text().replace("default_min_mm: 2.0", "default_min_mm: 0.5"))
+    assert check_lock(load(dst, "nominal"))[0].status == FAIL
+    _, rep = record_decision(load(dst), "Jake", "0.5 mm is fine", "default clearance 0.5 mm", ["layout.clearance"], [], [])
+    assert any("default_min_mm: 2.0 -> 0.5" in x for x in rep)
+    r = check_lock(load(dst, "nominal"))[0]
+    assert r.status == PASS and "D-001" in r.details[0]
+    lay.write_text(lay.read_text().replace("default_min_mm: 0.5", "default_min_mm: 0.3"))   # beyond the decision
+    r = check_lock(load(dst, "nominal"))[0]
+    assert r.status == FAIL and any("no longer covers it" in d for d in r.details)
+
+
+# ---------------------------------------------------------------- NOT VERIFIED (results resting on guesses)
+def _with_decision(dst, pid, by="Jake"):
+    (dst / "decisions.yaml").write_text(
+        f"decisions:\n  - {{id: {pid}, date: '2026-12-01', by: {by}, said: 'x', meaning: 'x', recorded_by: claude}}\n")
+
+
+def test_guess_makes_result_not_verified_and_confirmation_settles_it(tmp_path):
+    from mdf.checks import NOTVER, _tracked, check_valve_timing
+    dst = tmp_path / "p"
+    shutil.copytree(EXAMPLE, dst, ignore=shutil.ignore_patterns("build"))
+    rs = _tracked(load(dst, "nominal"), check_valve_timing)
+    assert rs and all(r.status == NOTVER for r in rs)
+    assert any("vac_on_delay_ms" in d and "PT-03" in d for d in rs[0].details)
+    # chief engineer confirms the valve delays from experience -> proven
+    _with_decision(dst, "D-001")
+    import yaml
+    doc = yaml.safe_load((dst / "params.yaml").read_text())
+    for n in ("vac_on_delay_ms", "vac_off_delay_ms", "glue_on_delay_ms", "glue_off_delay_ms", "vac_volume_l"):
+        doc["params"][n].update(source="user_confirmed", decision="D-001")
+        doc["params"][n].pop("calibrated_by", None)
+    (dst / "params.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
+    rs = _tracked(load(dst, "nominal"), check_valve_timing)
+    assert all(r.status == PASS for r in rs), [r.details[:3] for r in rs]
+
+
+def test_user_estimate_stays_not_verified_and_names_who(tmp_path):
+    from mdf.checks import NOTVER, _tracked, check_valve_timing
+    import yaml
+    dst = tmp_path / "p"
+    shutil.copytree(EXAMPLE, dst, ignore=shutil.ignore_patterns("build"))
+    _with_decision(dst, "D-001")
+    doc = yaml.safe_load((dst / "params.yaml").read_text())
+    doc["params"]["vac_on_delay_ms"].update(source="user_estimate", decision="D-001")
+    (dst / "params.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
+    r = _tracked(load(dst, "nominal"), check_valve_timing)[0]
+    assert r.status == NOTVER and any("estimate by Jake (D-001)" in d for d in r.details)
+
+
+def test_expression_inputs_are_tracked():
+    from mdf.project import _Dep, tracking
+    x = _Dep(5.0, ["vac_on_delay_ms"])
+    with tracking() as reads:
+        _ = x * 2 > 3
+    assert ("param", "vac_on_delay_ms") in reads
+
+
+def test_text_edits_do_not_make_verify_stale(tmp_path):
+    from mdf.integrity import inputs_hash
+    dst = tmp_path / "p"
+    shutil.copytree(EXAMPLE, dst, ignore=shutil.ignore_patterns("build"))
+    h0 = inputs_hash(dst)
+    lay = dst / "layout.yaml"
+    txt = lay.read_text()
+    lay.write_text("# a new comment\n" + txt.replace('why: "side lays"', 'why: "side lays, reworded"'))
+    assert inputs_hash(dst) == h0
+    lay.write_text(txt.replace("default_min_mm: 2.0", "default_min_mm: 2.5"))
+    assert inputs_hash(dst) != h0
+
+
+def test_old_lock_upgrades_keeping_approval_but_not_over_a_change(tmp_path):
+    import yaml
+    from mdf.integrity import check_lock, upgrade_lock, write_lock
+    dst = tmp_path / "p"
+    shutil.copytree(EXAMPLE, dst, ignore=shutil.ignore_patterns("build"))
+    write_lock(load(dst), approved_by="Jake")
+    lk = yaml.safe_load((dst / "checks.lock").read_text())
+    # simulate a format-1 lock (free text included in fingerprints)
+    from mdf.integrity import _hash, _raw_sections
+    old = _raw_sections(load(dst), 1)
+    lk.update(format=1, sections={k: _hash(v) for k, v in old.items()}, values=old)
+    (dst / "checks.lock").write_text(yaml.safe_dump(lk))
+    assert check_lock(load(dst, "nominal"))[0].status == PASS
+    assert "approval kept (Jake)" in upgrade_lock(load(dst))
+    assert check_lock(load(dst, "nominal"))[0].status == PASS

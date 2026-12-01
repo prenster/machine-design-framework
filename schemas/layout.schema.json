@@ -229,6 +229,72 @@
               }
             }
           }
+        },
+        "guided_pairs": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              {
+                "type": "object",
+                "required": [
+                  "between"
+                ],
+                "properties": {
+                  "between": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "max_overlap_mm": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "allowed_overlaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "between",
+              "max_mm",
+              "why"
+            ],
+            "properties": {
+              "between": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "max_mm": {
+                "type": "number",
+                "minimum": 0
+              },
+              "why": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },

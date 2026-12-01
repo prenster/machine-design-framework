@@ -27,6 +27,7 @@ from .motion import ms_to_deg, omega_deg_s
 from .project import Project
 
 PASS, FAIL, WARN = "PASS", "FAIL", "WARN"
+NOTVER = "NOT VERIFIED"   # the check found no problem, but its verdict rests on a number nobody has confirmed
 
 
 @dataclass
@@ -534,24 +535,89 @@ def check_sheet(proj: Project) -> list[CheckResult]:
 ALL_CHECKS = [check_handoffs, check_sheet, check_cycle_law, check_cycle_limits, check_valve_timing, check_sweep, check_product, check_glue]
 
 
+# Checks that test bookkeeping (cross-references, the lock, policies), not physics: reading a guessed number
+# does not make their result a claim about the machine.
+BOOKKEEPING = {"BOM-XREF", "IO-MAP", "PLC-GEN", "PLC-COMPILE", "CHECK-LOCK", "ACT-POLICY", "FMEA", "SAFETY",
+               "ACCEPTANCE", "REQ-REFS"}
+PROVEN_SOURCES = {"requirement", "datasheet", "measured", "derived", "user_confirmed"}
+
+
+def unproven_inputs(proj: Project, reads: set) -> list[str]:
+    """Plain-language list of the unconfirmed numbers among `reads`."""
+    params = proj.data["params"]["params"]
+    tests = {t["id"]: t for t in proj.data["tests"]["tests"]}
+    decisions = {d["id"]: d for d in (proj.data.get("decisions") or {}).get("decisions", [])}
+    parts = {p.get("id"): p for p in (proj.data.get("bom") or {}).get("parts", [])}
+    out = []
+    for kind, name in sorted(reads, key=lambda x: (x[0], str(x[1]))):
+        if kind == "param" and name in params:
+            e = params[name]
+            src = e.get("source")
+            if src in PROVEN_SOURCES:
+                continue
+            val = f"{name} = {dict.__getitem__(e, 'value'):g} {e.get('unit', '')}".rstrip()
+            tid = e.get("calibrated_by")
+            t = tests.get(tid, {})
+            test = (f"bench test {tid} ({t.get('title', '?')}, ${t.get('est_cost_usd', '?')}"
+                    + (", already run: enter the measured value)" if t.get("status") == "done" else ", not run yet)")
+                    ) if tid else ""
+            if src == "user_estimate":
+                d = decisions.get(e.get("decision"), {})
+                out.append(f"{val}: estimate by {d.get('by', '?')} ({e.get('decision', 'no decision id')})"
+                           + (f"; settled by {test}" if test else ""))
+            else:
+                out.append(f"{val}: Claude's guess; settled by {test or 'NO TEST NAMED'}, "
+                           f"or by the chief engineer confirming or estimating it")
+        elif kind == "spec":
+            pid, key = str(name).split(".", 1)
+            part = parts.get(pid)
+            if not part:
+                continue
+            unv = [str(u).split()[0] for u in part.get("unverified", [])]
+            if (part.get("fidelity") or {}).get("specs", "estimate") == "estimate" or key in unv:
+                out.append(f"{pid} {key}: estimated spec, not from a datasheet yet (look it up)")
+    return out
+
+
+def _tracked(proj, fn, *a) -> list[CheckResult]:
+    from .project import tracking
+    with tracking() as reads:
+        res = fn(proj, *a)
+    for r in res:
+        own = r.data.pop("_own_reads", None)          # sub-checks that tracked their own inputs
+        rr = own if own is not None else reads
+        guesses = unproven_inputs(proj, rr)
+        r.data["reads"] = sorted(f"{k}:{n}" for k, n in rr)
+        if not guesses or r.check_id in BOOKKEEPING:
+            continue
+        r.data["unproven"] = guesses
+        if r.status == PASS:
+            r.status = NOTVER
+            r.details[:0] = ["No problem found, but not proven: this result rests on numbers nobody has confirmed:"] + \
+                            [f"  - {g}" for g in guesses]
+        elif r.status in (WARN, FAIL):
+            r.details += ["This result also rests on unconfirmed numbers:"] + [f"  - {g}" for g in guesses]
+    return res
+
+
 def run_all(proj: Project) -> list[CheckResult]:
     from .bom import run_bom
     from .sil import run_sil
     from .sweep3d import run_3d
     out = []
     for fn in ALL_CHECKS:
-        out.extend(fn(proj))
-    out.extend(run_3d(proj))
+        out.extend(_tracked(proj, fn))
+    out.extend(_tracked(proj, run_3d))
     from .cam import run_cams
     from .policy import check_actuation
-    out.extend(run_cams(proj))
+    out.extend(_tracked(proj, run_cams))
     out.extend(check_actuation(proj))
     from .stacks import run_stacks
-    out.extend(run_stacks(proj))
+    out.extend(_tracked(proj, run_stacks))
     from .line import check_line
-    out.extend(check_line(proj))
-    out.extend(run_bom(proj))
-    out.extend(run_sil(proj))
+    out.extend(_tracked(proj, check_line))
+    out.extend(_tracked(proj, run_bom))
+    out.extend(_tracked(proj, run_sil))
     from .safety import check_safety, check_fmea
     out.extend(check_safety(proj))
     known = {r.check_id for r in out}

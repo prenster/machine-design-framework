@@ -12,6 +12,6 @@ description: Electrical design - I/O list, schematics, wire numbering, panel lay
 5. Panel layout: catalog enclosure, DIN rail, ducting, heat dissipation check.
 
 ## Rules
-- NFPA 79 in the US, IEC 60204-1 generally. Wire colours, protective bonding, disconnect, e-stop category.
+- Target market decides (see mdf-safety table): US = NFPA 79 + UL 508A panel + UL-listed components (SCCR on the panel nameplate); EU = EN 60204-1. Ask if the market is not recorded. Wire colours, protective bonding, disconnect, e-stop category.
 - Safety circuits (e-stop, guard interlocks) on rated safety relays/controllers to the PL from the risk assessment.
 - Catalog components only. Every device in the BOM with part number.
