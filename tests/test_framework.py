@@ -445,7 +445,7 @@ def test_hook_finds_nested_stations_and_their_machine(tmp_path, monkeypatch):
     from mdf.integrity import projects_for_files
     m = _mini(tmp_path)
     monkeypatch.chdir(tmp_path)
-    got = {str(p) for p in projects_for_files(["mini/stations/feed/cycle.yaml"])}
+    got = {Path(p).as_posix() for p in projects_for_files(["mini/stations/feed/cycle.yaml"])}
     assert got == {"mini/stations/feed", "mini"}
 
 
