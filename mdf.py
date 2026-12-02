@@ -4,8 +4,13 @@
     python mdf.py install                     # pip install -r requirements.txt
     python mdf.py test                        # unit tests
     python mdf.py verify [PROJECT] [--variant V] [--gate G3]
-    python mdf.py verify-broken               # broken example must FAIL
-    python mdf.py all                         # test + verify + verify-broken (what CI runs)
+    python mdf.py verify-broken               # broken example must FAIL, every planted fault caught
+    python mdf.py verify machines/M           # a machine: every station + machine-level checks, one verdict
+    python mdf.py gate G2 [PROJECT]           # what is still owed before a gate (never says "passed")
+    python mdf.py decide PROJECT --by N --said "..." --meaning "..." [--unlocks S] [--params P]
+    python mdf.py decisions PROJECT           # locked / unlocked by which decision / changed without one
+    python mdf.py doctor                      # check this install
+    python mdf.py all                         # test + verify (station, mini machine) + verify-broken (CI)
     python mdf.py plc PROJECT                 # regenerate PLC GVLs
     python mdf.py checks PROJECT              # print check definitions for review
     python mdf.py lock PROJECT --by "Name"    # chief engineer approves the check definitions
@@ -60,12 +65,19 @@ def main(argv: list[str]) -> int:
         out = str(Path(tempfile.gettempdir()) / "mdf-broken")
         rc = _mdf("verify", "examples/pick-glue-place-broken", "--out", out)
         if rc == 1:
-            print("OK: broken example failed as expected")
+            sys.path.insert(0, str(ROOT / "tools"))
+            from mdf.planted import check_planted
+            missed = check_planted(ROOT / "examples" / "pick-glue-place-broken")
+            if missed:
+                print("ERROR: the broken example failed, but these planted faults were not caught:")
+                print("\n".join("  " + m for m in missed))
+                return 1
+            print("OK: broken example failed, and every planted fault in FAULTS.md was caught by its named check")
             return 0
         print(f"ERROR: broken example did not fail (rc={rc})")
         return 1
     if cmd == "all":
-        for step in (["test"], ["verify"], ["verify-broken"]):
+        for step in (["test"], ["verify"], ["verify", "examples/mini-machine"], ["verify-broken"]):
             rc = subprocess.call([sys.executable, "-X", "utf8", str(ROOT / "mdf.py"), *step], stdin=subprocess.DEVNULL)
             if rc != 0:
                 return rc
@@ -74,7 +86,7 @@ def main(argv: list[str]) -> int:
         if not rest or rest[0].startswith("-"):
             rest = [DEFAULT, *rest]
         return _mdf("animate", *rest)
-    if cmd in ("plc", "checks", "new", "claimcheck", "decide", "decisions", "doctor"):
+    if cmd in ("plc", "checks", "new", "claimcheck", "decide", "decisions", "doctor", "gate"):
         return _mdf(cmd, *rest)
     if cmd == "lock":
         if "--by" not in rest and "--upgrade" not in rest:

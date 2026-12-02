@@ -3,33 +3,111 @@
   "title": "Station requirements",
   "description": "Every requirement has an ID and says how it will be verified: an automated check, a physical test, or a human review.",
   "type": "object",
-  "required": ["station", "requirements"],
+  "required": [
+    "requirements"
+  ],
   "properties": {
-    "station": {"type": "string"},
-    "description": {"type": "string"},
+    "station": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
     "requirements": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "text", "category", "verification"],
+        "required": [
+          "id",
+          "verification"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": {"type": "string", "pattern": "^REQ-[A-Z]+-[0-9]{3}$"},
-          "text": {"type": "string"},
-          "category": {"enum": ["process", "performance", "mechanical", "controls", "electrical", "safety", "manufacturing", "maintenance"]},
-          "rationale": {"type": "string"},
-          "source": {"type": "string", "description": "Who or what this came from: operator, process test, standard, chief engineer"},
+          "id": {
+            "type": "string",
+            "pattern": "^(M-)?REQ-[A-Z]+-[0-9]{3}$"
+          },
+          "text": {
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "process",
+              "performance",
+              "mechanical",
+              "controls",
+              "electrical",
+              "safety",
+              "manufacturing",
+              "maintenance"
+            ]
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "Who or what this came from: operator, process test, standard, chief engineer"
+          },
           "verification": {
             "type": "object",
-            "required": ["method"],
+            "required": [
+              "method"
+            ],
             "additionalProperties": false,
             "properties": {
-              "method": {"enum": ["check", "test", "review"]},
-              "ref": {"oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}
+              "method": {
+                "enum": [
+                  "check",
+                  "test",
+                  "review",
+                  "stations"
+                ],
+                "description": "stations: a machine requirement carried out by station requirements that say `implements:` it"
+              },
+              "ref": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "implements": {
+            "type": "string",
+            "pattern": "^M-REQ-[A-Z]+-[0-9]{3}$",
+            "description": "station requirement that carries out a machine requirement: its text comes from the machine file (never copied)"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "not": {
+                "required": [
+                  "implements"
+                ]
+              }
+            },
+            "then": {
+              "required": [
+                "text",
+                "category"
+              ]
             }
           }
-        }
+        ]
       }
+    },
+    "machine": {
+      "type": "string",
+      "description": "machine-level requirements file: the machine's name"
     }
   }
 }

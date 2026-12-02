@@ -140,8 +140,16 @@ class World:
     @property
     def sheet(self):
         if not self._sheet_done:
+            # One simulation per (project, speed): several checks use the same deformed sheet. The numbers the
+            # simulation read are replayed on reuse so NOT VERIFIED still sees them (see project.tracking).
+            from .project import _note, tracking
             from .sheetdyn import simulate
-            self._sheet = simulate(self.p, self, self.supported)
+            memo = self.p.__dict__.setdefault("_sheet_memo", {})
+            if self.cph not in memo:
+                with tracking() as reads:
+                    memo[self.cph] = (simulate(self.p, self, self.supported), frozenset(reads))
+            self._sheet, reads = memo[self.cph]
+            _note(*reads)
             self._sheet_done = True
         return self._sheet
 
@@ -532,13 +540,39 @@ def check_sheet(proj: Project) -> list[CheckResult]:
     return results
 
 
-ALL_CHECKS = [check_handoffs, check_sheet, check_cycle_law, check_cycle_limits, check_valve_timing, check_sweep, check_product, check_glue]
+def check_req_refs(proj: Project) -> list[CheckResult]:
+    """Station requirements that carry out a machine requirement reference it by id and carry no copy of its text.
+    Also catches a requirement that looks copied from the machine file without a reference."""
+    issues = [msg for _, kind, msg in proj.ref_issues]
+    likely = []
+    if proj.machine:
+        import difflib
+        mreq = proj.machine.get("requirements") or []
+        for r in proj.data["requirements"]["requirements"]:
+            if r.get("implements"):
+                continue
+            for m in mreq:
+                ratio = difflib.SequenceMatcher(None, r["text"].lower(), str(m.get("text", "")).lower()).ratio()
+                if ratio > 0.85:
+                    likely.append(f"{r['id']} reads like a copy of machine requirement {m['id']} ({ratio:.0%} the same "
+                                  f"wording): replace it with `implements: {m['id']}` so it cannot drift")
+    elif any(r.get("implements") for r in proj.data["requirements"]["requirements"]):
+        issues.append("requirements say `implements:` but this station is not inside a machine folder")
+    if not issues and not likely and not proj.machine:
+        return []
+    n = sum(1 for r in proj.data["requirements"]["requirements"] if r.get("implements"))
+    return [CheckResult("REQ-REFS", FAIL if issues else WARN if likely else PASS,
+                        f"{n} station requirements reference machine requirements; {len(issues)} problems, "
+                        f"{len(likely)} likely copies", issues + likely)]
+
+
+ALL_CHECKS = [check_req_refs, check_handoffs, check_sheet, check_cycle_law, check_cycle_limits, check_valve_timing, check_sweep, check_product, check_glue]
 
 
 # Checks that test bookkeeping (cross-references, the lock, policies), not physics: reading a guessed number
 # does not make their result a claim about the machine.
 BOOKKEEPING = {"BOM-XREF", "IO-MAP", "PLC-GEN", "PLC-COMPILE", "CHECK-LOCK", "ACT-POLICY", "FMEA", "SAFETY",
-               "ACCEPTANCE", "REQ-REFS"}
+               "ACCEPTANCE", "REQ-REFS", "TEXT-NUMBERS"}
 PROVEN_SOURCES = {"requirement", "datasheet", "measured", "derived", "user_confirmed"}
 
 
@@ -546,7 +580,8 @@ def unproven_inputs(proj: Project, reads: set) -> list[str]:
     """Plain-language list of the unconfirmed numbers among `reads`."""
     params = proj.data["params"]["params"]
     tests = {t["id"]: t for t in proj.data["tests"]["tests"]}
-    decisions = {d["id"]: d for d in (proj.data.get("decisions") or {}).get("decisions", [])}
+    from .integrity import _decisions
+    decisions = {d["id"]: d for d in _decisions(proj)}
     parts = {p.get("id"): p for p in (proj.data.get("bom") or {}).get("parts", [])}
     out = []
     for kind, name in sorted(reads, key=lambda x: (x[0], str(x[1]))):
@@ -586,7 +621,7 @@ def _tracked(proj, fn, *a) -> list[CheckResult]:
     for r in res:
         own = r.data.pop("_own_reads", None)          # sub-checks that tracked their own inputs
         rr = own if own is not None else reads
-        guesses = unproven_inputs(proj, rr)
+        guesses = list(r.data.pop("extra_unproven", []) or []) + unproven_inputs(proj, rr)
         r.data["reads"] = sorted(f"{k}:{n}" for k, n in rr)
         if not guesses or r.check_id in BOOKKEEPING:
             continue
@@ -618,6 +653,10 @@ def run_all(proj: Project) -> list[CheckResult]:
     out.extend(_tracked(proj, check_line))
     out.extend(_tracked(proj, run_bom))
     out.extend(_tracked(proj, run_sil))
+    from .timing import station_timing
+    out.extend(_tracked(proj, station_timing))
+    from .textlint import check_text_numbers
+    out.extend(check_text_numbers(proj))
     from .safety import check_safety, check_fmea
     out.extend(check_safety(proj))
     known = {r.check_id for r in out}

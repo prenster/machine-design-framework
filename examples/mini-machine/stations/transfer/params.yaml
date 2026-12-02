@@ -1,0 +1,13 @@
+params:
+  speed_min_cph: {value: 1000, unit: cycles/h, source: requirement, note: "set per mode in machine.yaml"}
+  speed_nom_cph: {value: 2000, unit: cycles/h, source: requirement}
+  speed_max_cph: {value: 3000, unit: cycles/h, source: requirement}
+  sheet_len_mm:  {value: 200, unit: mm, source: requirement}
+  stroke_mm:     {value: 250, unit: mm, source: requirement}
+  vac_on_delay_ms:  {value: 25, unit: ms, source: assumed, calibrated_by: PT-01}
+  vac_off_delay_ms: {value: 15, unit: ms, source: assumed, calibrated_by: PT-01}
+  sheet_slip_accel_mm_s2: {value: 60000, unit: mm/s^2, source: assumed, calibrated_by: PT-02}
+  binder_max_cph: {value: 3600, unit: cycles/h, source: user_confirmed, decision: D-001, note: "binder nameplate rate"}
+variants:
+  small: {sheet_len_mm: 150}
+  large: {sheet_len_mm: 300}

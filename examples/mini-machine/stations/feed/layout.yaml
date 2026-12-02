@@ -1,0 +1,19 @@
+carrier:
+  x_axis: x
+  z_axis: z
+  bodies:
+    - {id: plate, polygon: [[0, 1], ["=sheet_len_mm", 1], ["=sheet_len_mm", 10], [0, 10]]}
+product:
+  id: sheet
+  polygon: [[0, 0], ["=sheet_len_mm", 0], ["=sheet_len_mm", 1], [0, 1]]
+  grip_valve: vacuum
+  placed_until: 330
+static: []
+ports:
+  pick:  {x: 0, z: 0, tol_x: 0.2, tol_z: 0.05}
+  place: {x: "=stroke_mm", z: 0, tol_x: 0.2, tol_z: 0.05}
+clearance:
+  default_min_mm: 2.0
+  step_deg: 1.0
+  rules:
+    - {between: [plate, sheet_placed], min_mm: 0.0, window: [160, 215], why: "plate is still touching the sheet just after release, until it lifts"}

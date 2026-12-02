@@ -43,13 +43,25 @@ The goal is to prove the pipeline, not the machine. `examples/pick-glue-place` i
 
 ```
 machines/<machine>/
-  machine.yaml                 # stations, master angle, speed range, shared params
-  stations/<station>/          # same file set as examples/pick-glue-place
-    requirements.yaml  cycle.yaml  layout.yaml  params.yaml  tests.yaml
-    cad/                       # build123d sources -> STEP (phase 3)
-    plc/                       # generated cam tables + IEC 61131-3 ST
-  electrical/  io_list.yaml  schematics/
-  safety/      risk_assessment.yaml
-  bom/         (generated)
-  drawings/    (generated, released only at G4)
+  machine.yaml          # market (sets the standards), formats, stations (+ origin, phase), operating modes,
+                        # station-to-station hand-overs, machine-level rules           -> verified by `mdf verify`
+  requirements.yaml     # machine requirements, once. Stations say `implements: M-REQ-...`, never copy the text
+  timing.yaml           # timing across cycles, stations and other masters (binder)
+  decisions.yaml        # the chief engineer's decisions, quoted; shared by every station
+  questions.yaml        # open questions (each says which gate it blocks)
+  reviews.yaml          # gate-review findings (open / closed)
+  tests.yaml            # machine-level bench tests (stations keep their own)
+  checks.lock           # machine-level check definitions
+  TESTS.md              # GENERATED: every bench test in the machine, ordered by what it settles
+  stations/<station>/   # same file set as examples/pick-glue-place (+ its own timing.yaml if needed)
 ```
+
+`examples/mini-machine` is the smallest complete example: two stations, two formats, two modes, a binder tie.
+
+| Command | What it does |
+|---|---|
+| `python mdf.py verify machines/<m>` | every station (unchanged ones reused) + machine-level checks; one verdict |
+| `python mdf.py verify machines/<m>/stations/<s>` | one station, every mode x format |
+| `python mdf.py gate G2 machines/<m>` | what is still owed before G2, in plain language (never says "passed") |
+| `python mdf.py decide <folder> --by ... --said "..." --meaning "..." [--unlocks S] [--params P]` | record a decision |
+| `python mdf.py decisions <folder>` | what is locked, unlocked by which decision, or changed without one |

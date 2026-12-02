@@ -12,9 +12,10 @@ Then read `docs/PHILOSOPHY.md` once per session.
    print the switch banner (section 4) **before** starting work.
 3. Read the station/machine project you are working on: `requirements.yaml`, `cycle.yaml`,
    `layout.yaml`, `params.yaml`, `tests.yaml`, and where present `bom.yaml`, `io_list.yaml`,
-   `constraints.yaml`, `assembly3d.yaml` + `cad/`, `sil.yaml` + `plc/`.
+   `constraints.yaml`, `assembly3d.yaml` + `cad/`, `sil.yaml` + `plc/`. For a machine, also its
+   `machine.yaml`, `requirements.yaml`, `timing.yaml`, `decisions.yaml`, `questions.yaml`, `reviews.yaml`.
 4. Run `python mdf.py verify <project dir>` (or `make verify P=...`) to see the current state before changing
-   anything. Use `python mdf.py ...` on Windows; it works everywhere. Once per new machine/laptop:
+   anything. On a machine folder it runs every station and the machine-level checks and gives one verdict. Use `python mdf.py ...` on Windows; it works everywhere. Once per new machine/laptop:
    `python mdf.py doctor`.
 
 ## 2. Non-negotiable rules
@@ -81,10 +82,24 @@ Then read `docs/PHILOSOPHY.md` once per session.
 20. **Gate reviewer.** At every gate run the `gate-reviewer` agent. If it is not offered as an agent type
     (Claude Code was started outside the repo root, or before the file existed), start a general-purpose agent
     whose instructions are the full text of `.claude/agents/gate-reviewer.md`, and say that you did so.
+21. **One machine, one verdict.** Anything that spans stations (hand-overs, the binder, operating modes, timing
+    between products) goes in the machine folder and is checked by `mdf verify machines/<m>`, never in a side
+    script. Timing that involves the previous or next product, or another master, goes in `timing.yaml`; never
+    leave it as hand arithmetic.
+22. **Requirements live once.** A machine requirement is written once, in the machine's `requirements.yaml`. A
+    station requirement that carries it out says `implements: M-REQ-...` and has no text of its own.
+23. **Modes are explicit.** Operating modes (production, setup, ...) are defined in `machine.yaml`; anything that
+    applies to some modes only (requirement, rule, timing relation) says `modes: [...]`.
+24. **Notes quote parameters, not numbers.** In note/why/rationale text write `{param_name}` instead of copying a
+    value; TEXT-NUMBERS flags a quoted number the design has since changed.
+25. **Questions and findings are files.** Open questions go in `questions.yaml` (with the gate each blocks; an
+    answer cites its decision). Gate-review findings go in `reviews.yaml` (open/closed). `mdf gate G<n> <folder>`
+    lists what is still owed; it never says a gate passed, and neither do you.
 
 ## 3. Definition of done (any design change)
 
-- `make verify` passes (PENDING physical tests, NOT VERIFIED results and REVIEW items allowed; no FAIL).
+- `make verify` passes (PENDING physical tests, NOT VERIFIED results and REVIEW items allowed; no FAIL). Inside a
+  machine, verify the machine folder: a station change can break a hand-over or a timing relation.
 - New or changed requirements are linked to checks or tests.
 - New assumptions have a calibrating test in `tests.yaml`.
 - You list for the human: (a) decisions you made that need review, (b) the physical tests still owed,
@@ -121,7 +136,7 @@ gate reviewer re-examines it.
 | `mdf-drawings-dfm` | Machinist drawings, GD&T, tolerances, manufacturing method |
 | `mdf-controls` | PLC (IEC 61131-3), SEW MOVI-C / MOVISUITE, cam tables, interlocks |
 | `mdf-electrical` | I/O list, schematics, panel, power and air budget |
-| `mdf-safety` | ISO 12100 risk assessment, guarding, ISO 13849 |
+| `mdf-safety` | Standards per target market (US: NFPA 79, UL 508A, OSHA, ANSI B11), risk assessment, guarding, ISO 13849 |
 | `mdf-physical-tests` | Cheapest real-world test that settles a question; calibration loop |
 
 At every gate, run the `gate-reviewer` subagent (`.claude/agents/gate-reviewer.md`). It did not

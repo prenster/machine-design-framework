@@ -19,10 +19,15 @@ design starts. Do not design during intake.
 5. **Walk the checklist** (`templates/SPEC_CHECKLIST.md`); every unanswered item becomes a question.
 6. **Find conflicts** (speed vs. accuracy, format range vs. changeover time, budget vs. scope) and list them.
 7. **Draft the process** (skill `mdf-process`): product states, ports, tolerances, held-at-every-instant.
-8. **Write `intake/QUESTIONS.md`**: numbered, grouped, each saying why it matters and what it blocks.
-   Ask the fewest questions that unblock the most design.
-9. **Scaffold** the project: `PYTHONPATH=tools python3 -m mdf new machines/<machine>/stations/<station>`,
-   then move the approved requirements in. Run `make verify`; run `make lock` only after the chief engineer
+8. **Write `questions.yaml`** in the machine folder: `{id: Q-001, text, why, blocks: G1, status: open}`, most
+   blocking first. Ask the fewest questions that unblock the most design. When the chief engineer answers,
+   record a decision (`mdf decide`) and set `status: answered, answered_by: D-xxx`. Before writing any number as
+   `source: assumed`, ask whether he knows it or can estimate it (CLAUDE.md rule 19).
+9. **Scaffold** the machine: `machines/<machine>/machine.yaml` (market, formats, stations, modes; copy the shape
+   from `examples/mini-machine`), machine requirements in `machines/<machine>/requirements.yaml` (ids
+   `M-REQ-<CAT>-nnn`), then each station with `python mdf.py new machines/<machine>/stations/<station>`.
+   A station requirement that carries out a machine requirement says `implements: M-REQ-...` and has no text:
+   never copy requirement text into a station. Ask the target market if the spec does not say. Run `make verify`; run `make lock` only after the chief engineer
    approves the requirements and check definitions.
 
 ## Output to the chief engineer

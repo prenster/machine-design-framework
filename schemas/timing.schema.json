@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Timing across cycles, stations and clocks (see tools/mdf/timing.py)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "type": "string"
+    },
+    "clocks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "tie",
+          "latency_ms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "tie": {
+            "type": "object"
+          },
+          "latency_ms": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "source": {
+            "enum": [
+              "requirement",
+              "datasheet",
+              "measured",
+              "assumed",
+              "user_estimate",
+              "user_confirmed"
+            ]
+          },
+          "calibrated_by": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "station": {
+            "type": "string"
+          },
+          "clock": {
+            "type": "string"
+          },
+          "valve": {
+            "type": "string"
+          },
+          "edge": {
+            "enum": [
+              "on",
+              "off",
+              true,
+              false
+            ],
+            "description": "YAML reads bare on/off as true/false; both spellings are accepted"
+          },
+          "from_deg": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "to_deg": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "at_deg": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "at_ms": {
+            "type": "number"
+          },
+          "duration_ms": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^T-[A-Z0-9-]+$"
+          },
+          "text": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "first": {
+            "type": "object",
+            "required": [
+              "event"
+            ],
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "edge": {
+                "enum": [
+                  "start",
+                  "end"
+                ]
+              }
+            }
+          },
+          "then": {
+            "type": "object",
+            "required": [
+              "event"
+            ],
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "edge": {
+                "enum": [
+                  "start",
+                  "end"
+                ]
+              },
+              "cycle": {
+                "type": "integer"
+              }
+            }
+          },
+          "exclusive": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "min_gap_ms": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  }
+}

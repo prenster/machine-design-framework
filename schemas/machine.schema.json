@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Machine: stations, formats, operating modes, machine-level checks",
+  "type": "object",
+  "required": [
+    "machine",
+    "stations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "machine": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "market"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "market": {
+          "enum": [
+            "US",
+            "EU",
+            "US+EU"
+          ],
+          "description": "selects the standards (see mdf-safety skill)"
+        }
+      }
+    },
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "product formats every station must define as params.yaml variants"
+    },
+    "stations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "path"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "path": {
+            "type": "string"
+          },
+          "origin_mm": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 3,
+            "description": "station x,z (or x,y,z) in machine coordinates"
+          },
+          "phase_deg": {
+            "type": "number",
+            "description": "station angle = machine angle + phase_deg"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "modes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "speeds": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "speed_min_cph": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "speed_nom_cph": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "speed_max_cph": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              }
+            }
+          },
+          "params": {
+            "type": "object",
+            "description": "applied to every station that has the parameter",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "string"
+              ]
+            }
+          },
+          "stations": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "handoffs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "to",
+          "tol_mm"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "from": {
+            "type": "object",
+            "required": [
+              "station",
+              "port"
+            ],
+            "properties": {
+              "station": {
+                "type": "string"
+              },
+              "port": {
+                "type": "string"
+              }
+            }
+          },
+          "to": {
+            "type": "object",
+            "required": [
+              "station",
+              "port"
+            ],
+            "properties": {
+              "station": {
+                "type": "string"
+              },
+              "port": {
+                "type": "string"
+              }
+            }
+          },
+          "tol_mm": {
+            "type": "number"
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "expr"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^M-[A-Z0-9-]+$"
+          },
+          "text": {
+            "type": "string"
+          },
+          "expr": {
+            "type": "string"
+          },
+          "fail_message": {
+            "type": "string"
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

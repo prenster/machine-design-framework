@@ -111,8 +111,11 @@ Claude prints a switch banner when it is on the wrong model. See [`docs/MODEL_TI
 ## Starting a new machine
 
 1. Give Claude the spec document; it runs the `mdf-intake` skill: sourced, quantified requirements and a list of questions.
-2. `PYTHONPATH=tools python3 -m mdf new machines/<machine>/stations/<station>` scaffolds a station project.
-3. Work through `docs/WORKFLOW.md` gates; `make verify` after every change; the action queue says what a human needs to do.
+2. Create `machines/<machine>/machine.yaml` (shape: `examples/mini-machine`), then
+   `python mdf.py new machines/<machine>/stations/<station>` for each station.
+3. Work through `docs/WORKFLOW.md` gates; `python mdf.py verify machines/<machine>` after every change (one
+   verdict for the whole machine); `python mdf.py gate G<n> machines/<machine>` says what is still owed.
+   Decisions, guesses and the lock in plain language: `docs/DECISIONS.md`.
 
 ![Jogger plate cam generated from the cycle motion law](docs/img/cam_jogger.png)
 

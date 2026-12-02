@@ -1,0 +1,11 @@
+# Chief engineer decisions, recorded from the conversation. Append only: never edit or delete an entry;
+# a changed mind is a new decision with superseded_by on the old one. A decision that 'unlocks' a check
+# section covers exactly the content it was recorded against; any later change needs a new decision.
+decisions:
+  - id: D-001
+    date: '2026-12-01'
+    by: Chief engineer (example)
+    said: "the binder's nameplate says 3600 books an hour"
+    meaning: "binder_max_cph = 3600 is a confirmed fact; no bench test needed"
+    params: [binder_max_cph]
+    recorded_by: claude

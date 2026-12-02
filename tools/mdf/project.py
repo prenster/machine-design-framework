@@ -32,6 +32,7 @@ OPTIONAL = {
     "acceptances": "acceptances.yaml",
     "interfaces": "interfaces.yaml",
     "decisions": "decisions.yaml",
+    "timing": "timing.yaml",
 }
 
 
@@ -150,6 +151,9 @@ class ProjectError(Exception):
 class Project:
     root: Path
     variant: str | None = None
+    mode: str | None = None
+    machine: dict | None = None     # {root, station, doc, requirements, decisions} when inside a machine folder
+    ref_issues: list = field(default_factory=list)
     raw: dict = field(default_factory=dict)   # files as written (before variant overrides and expressions)
     data: dict = field(default_factory=dict)
     axes: dict[str, Axis] = field(default_factory=dict)
@@ -199,16 +203,123 @@ def _substitute(node, ns):
     return node
 
 
+# ------------------------------------------------------------------ machine context
+def find_machine(root: str | Path) -> Path | None:
+    """The machine folder a station sits in: the nearest parent holding machine.yaml."""
+    r = Path(root).resolve()
+    for d in r.parents:
+        if (d / "machine.yaml").exists():
+            return d
+    return None
+
+
+def _yaml(path: Path):
+    if not path.exists():
+        return None
+    with path.open() as fh:
+        return yaml.safe_load(fh)
+
+
+def machine_context(station_root: str | Path) -> dict | None:
+    mroot = find_machine(station_root)
+    if mroot is None:
+        return None
+    doc = _yaml(mroot / "machine.yaml") or {}
+    jsonschema.validate(doc, json.loads((SCHEMA_DIR / "machine.schema.json").read_text()))
+    here = Path(station_root).resolve()
+    sid = next((st["id"] for st in doc.get("stations", []) if (mroot / st["path"]).resolve() == here), None)
+    if sid is None:
+        raise ProjectError(f"{station_root} is inside machine {mroot} but not listed in its machine.yaml stations")
+    return {"root": mroot, "station": sid, "doc": doc,
+            "requirements": (_yaml(mroot / "requirements.yaml") or {}).get("requirements", []),
+            "decisions": (_yaml(mroot / "decisions.yaml") or {}).get("decisions", []) or []}
+
+
+def modes(root: str | Path) -> list[str]:
+    """Operating modes defined for this station (machine-wide and station-level); [] if none."""
+    out = []
+    ctx = machine_context(root)
+    if ctx:
+        out += list((ctx["doc"].get("modes") or {}).keys())
+    with (Path(root) / "params.yaml").open() as fh:
+        out += [m for m in (yaml.safe_load(fh).get("modes") or {}) if m not in out]
+    return out
+
+
+def _filter_modes(node, mode):
+    """List items tagged `modes: [...]` exist only in those modes; the tag itself is removed after filtering."""
+    if isinstance(node, dict):
+        return {k: _filter_modes(v, mode) for k, v in node.items() if k != "modes" or not _is_tag(v)}
+    if isinstance(node, list):
+        out = []
+        for v in node:
+            if isinstance(v, dict) and _is_tag(v.get("modes")) and mode is not None and mode not in v["modes"]:
+                continue
+            out.append(_filter_modes(v, mode))
+        return out
+    return node
+
+
+def _is_tag(v) -> bool:
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def _mode_overrides(doc: dict, mode: str, ctx: dict | None) -> dict:
+    mm = ((ctx or {}).get("doc", {}).get("modes") or {}).get(mode)
+    sm = (doc.get("modes") or {}).get(mode)
+    if mm is None and sm is None:
+        raise ProjectError(f"unknown mode {mode!r}")
+    over = {}
+    if mm:
+        for k, v in (mm.get("speeds") or {}).items():
+            over[k] = v
+        for k, v in (mm.get("params") or {}).items():
+            if k in doc["params"]:
+                over[k] = v                       # machine-wide: applies where the station has the parameter
+        for k, v in (((mm.get("stations") or {}).get(ctx["station"]) or {}).get("params") or {}).items():
+            if k not in doc["params"]:
+                raise ProjectError(f"mode {mode} sets unknown param {k} on station {ctx['station']}")
+            over[k] = v
+    for k, v in (sm or {}).items():
+        if k not in doc["params"]:
+            raise ProjectError(f"mode {mode} (params.yaml) overrides unknown param {k}")
+        over[k] = v
+    return over
+
+
+def _resolve_refs(doc: dict, ctx: dict | None, mode, issues: list) -> dict:
+    mreq = {r["id"]: r for r in _filter_modes((ctx or {}).get("requirements", []), mode)}
+    for r in doc.get("requirements", []):
+        mid = r.get("implements")
+        if not mid:
+            continue
+        if "text" in r:
+            issues.append((r["id"], "copy", f"{r['id']} repeats the text of {mid}: delete its text; it comes from "
+                                            f"the machine requirements"))
+        m = mreq.get(mid)
+        if m is None:
+            issues.append((r["id"], "unresolved", f"{r['id']} implements {mid}, which is not in the machine "
+                                                  f"requirements" + (" (or not in force in this mode)" if mode else "")))
+            r.setdefault("text", f"(unresolved: {mid})")
+            r.setdefault("category", "process")
+            continue
+        r.setdefault("text", m["text"])
+        r.setdefault("category", m.get("category", "process"))
+    return doc
+
+
 def variants(root: str | Path) -> list[str]:
     with (Path(root) / "params.yaml").open() as fh:
         doc = yaml.safe_load(fh)
     return list((doc.get("variants") or {}).keys())
 
 
-def load(root: str | Path, variant: str | None = None) -> Project:
+def load(root: str | Path, variant: str | None = None, mode: str | None = None) -> Project:
     root = Path(root)
     proj = Project(root=root)
     proj.variant = variant
+    proj.mode = mode
+    proj.machine = machine_context(root)
     ns = None
     for key, fname in list(FILES.items()) + list(OPTIONAL.items()):
         path = root / fname
@@ -229,9 +340,20 @@ def load(root: str | Path, variant: str | None = None) -> Project:
                     if name not in doc["params"]:
                         raise ProjectError(f"variant {variant} overrides unknown param {name}")
                     doc["params"][name] = {**doc["params"][name], "value": val}
+            if mode is not None:
+                for name, val in _mode_overrides(doc, mode, proj.machine).items():
+                    doc["params"][name] = {**doc["params"][name], "value": val}
             ns = {k: v["value"] for k, v in doc["params"].items()}
+            # a mode or variant value may itself be an expression over the base parameters
+            for k, v in list(ns.items()):
+                if isinstance(v, str) and v.startswith("="):
+                    ns[k] = _substitute(v, ns)
+                    doc["params"][k] = {**doc["params"][k], "value": ns[k]}
         elif ns is not None:
             doc = _substitute(doc, ns)
+        doc = _filter_modes(doc, mode)
+        if key == "requirements":
+            doc = _resolve_refs(doc, proj.machine, mode, proj.ref_issues)
         schema_path = SCHEMA_DIR / f"{key}.schema.json"
         schema = json.loads(schema_path.read_text())
         try:

@@ -63,6 +63,12 @@ def _export(parts: dict, out: Path):
 
 def _overlap_depth(ma, oa, mb, ob) -> float:
     """Smallest extent of the intersection volume (mm); 0 for touching bodies."""
+    # Exact shortcut: each mesh lies inside its bounding box, so if the boxes overlap with zero thickness in
+    # some direction (faces touching, e.g. a carriage sliding on its rail) the meshes share no volume.
+    lo = np.maximum(ma.bounds[0] + oa, mb.bounds[0] + ob)
+    hi = np.minimum(ma.bounds[1] + oa, mb.bounds[1] + ob)
+    if np.any(hi - lo <= 1e-6):
+        return 0.0
     a = ma.copy()
     a.apply_translation(oa)
     b = mb.copy()

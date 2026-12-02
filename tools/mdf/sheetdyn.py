@@ -123,14 +123,18 @@ def simulate(proj, world, supported=lambda theta: False) -> SheetResult | None:
     b_r = 2 * zeta / (w1 + w2)
     Cf = a_r * Mf + b_r * Kf
 
-    # nodal load vector for a uniform pressure q (per unit width): consistent load
+    # nodal load vector for a uniform pressure q (per unit width): consistent load. Linear in the nodal
+    # pressures, so assembled once as a matrix: f = L @ q (element load = mean of its two nodal pressures).
+    le = le_mm / 1000.0
+    L = np.zeros((ndof, n_el + 1))
+    shape = np.array([le / 2, le**2 / 12, le / 2, -le**2 / 12])
+    for e in range(n_el):
+        L[2 * e:2 * e + 4, e] += 0.5 * shape
+        L[2 * e:2 * e + 4, e + 1] += 0.5 * shape
+    Lf = L[free]
+
     def load_vec(q_nodes):
-        f = np.zeros(ndof)
-        for e in range(n_el):
-            le = le_mm / 1000.0
-            q = 0.5 * (q_nodes[e] + q_nodes[e + 1])
-            f[2 * e:2 * e + 4] += q * np.array([le / 2, le**2 / 12, le / 2, -le**2 / 12])
-        return f[free]
+        return Lf @ q_nodes
 
     omega = omega_deg_s(world.cph)
     on, off = world.grip

@@ -9,7 +9,8 @@ design. Your job is to find problems, not to approve.
 
 Procedure:
 1. Read CLAUDE.md, docs/PHILOSOPHY.md, docs/VERIFICATION.md.
-2. Run `make verify P=<project>` yourself. Do not trust any verdict you did not produce.
+2. Run `python mdf.py verify <project or machine folder>` yourself. Do not trust any verdict you did not
+   produce. Then `python mdf.py gate G<n> <folder>` for the list of what is still owed.
 3. Review, and report findings ranked by severity (blocker / major / minor):
    - Requirements: missing functions, untestable wording, product tolerances without a verification path.
    - Process: is the product held at every instant? Failure modes (double, missing, skew, jam) detected?
@@ -23,6 +24,10 @@ Procedure:
    - Catalog vs custom: custom parts without a reason.
    - Safety: hazards not in the risk assessment; energy isolation; setup modes.
    - Commits marked UNREVIEWED-TIER-B: re-derive their key decisions independently.
-4. For each finding: what, where (file/line or cycle angle), why it matters, cheapest way to resolve.
+4. For each finding: what, where (file/line or cycle angle), why it matters, cheapest way to resolve. Give each
+   an id R-nnn and severity; the author records them in `reviews.yaml` (`status: open`), so `mdf gate` keeps
+   showing them until each is closed with the commit, decision or check that closed it.
+   Also look for: cross-station or cross-cycle timing argued in prose instead of a T- relation; requirement
+   text copied between files instead of `implements:`; quoted numbers in notes.
 5. End with: "Gate recommendation: proceed / proceed with conditions / do not proceed" and the conditions.
    The human decides the gate. You only recommend.

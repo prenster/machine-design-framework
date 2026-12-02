@@ -112,3 +112,16 @@ and per-book sample timing.
 1. Make it a deterministic function of the project files (`tools/mdf/`).
 2. Give it an ID, reference it from the requirements it verifies.
 3. Plant a fault in the broken example that only it catches. A check that has never failed has never been tested.
+
+## Machine level and bookkeeping (added after field use)
+
+| Check | What it proves | Notes |
+|---|---|---|
+| **NOT VERIFIED** (a status, not a check) | the check found no problem, but its verdict rests on a guessed or estimated number | every check records the numbers it read; `tools/audit/perturb_tracking.py` proves no input is missed |
+| **REQ-REFS** | station requirements that carry out a machine requirement reference it (`implements:`) and hold no copy; likely copies flagged | |
+| **REQ-ALLOC** | every machine requirement is carried out by a station, a machine check, a test or a review | |
+| **M-STATIONS** | every station loads for every machine format and mode, at the machine's speeds | |
+| **M-HO-*** | hand-over points between stations coincide in machine coordinates (per format) | position only; timing of the hand-over is a T- relation |
+| **M-*** | machine-level formulas across stations (`machine.yaml checks:`), per mode | |
+| **T-*** | timing across consecutive cycles, stations and a second master (latency range), in ms at every speed, format and mode | `timing.yaml`; events are intervals of the cycle, valve edges (with ms delays) or times on the other master |
+| **TEXT-NUMBERS** | notes and rationale do not quote a number the design has since changed (from git history); `{param}` references resolve | WARN only: a heuristic about prose |

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Open questions for the chief engineer",
+  "type": "object",
+  "properties": {"questions": {"type": "array", "items": {"type": "object", "required": ["id", "text", "status"],
+    "additionalProperties": false, "properties": {
+      "id": {"type": "string", "pattern": "^Q-[0-9]{3,}$"}, "text": {"type": "string"}, "why": {"type": "string"},
+      "blocks": {"enum": ["G0", "G1", "G2", "G3", "G4", "G5"]}, "status": {"enum": ["open", "answered", "dropped"]},
+      "answered_by": {"type": "string", "description": "decision id (D-xxx) that answered it"},
+      "station": {"type": "string"}}}}}
+}

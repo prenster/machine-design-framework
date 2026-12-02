@@ -11,6 +11,7 @@ tests:
     status: done
     result: measured
   - id: PT-02
+    needed_by_gate: G2
     title: "Sheet friction on plate and on stack (inclined plane)"
     purpose: "Inputs for slip model and stack pick behaviour."
     method: "Tilt a plate faced with the vacuum-plate material until the sheet slides; tan(angle) = mu. Same for sheet-on-sheet. 10 runs per stock, both grain directions."
@@ -18,6 +19,7 @@ tests:
     est_cost_usd: 0
     status: planned
   - id: PT-03
+    needed_by_gate: G2
     title: "Vacuum on/off response time"
     purpose: "Calibrates vac_on_delay_ms / vac_off_delay_ms used by PROD-PICK and PROD-PLACE."
     calibrates: [vac_on_delay_ms, vac_off_delay_ms]
@@ -26,6 +28,7 @@ tests:
     est_cost_usd: 250
     status: planned
   - id: PT-04
+    needed_by_gate: G2
     title: "Glue valve response and bead on a moving sheet"
     purpose: "Calibrates glue_on/off_delay_ms; GLUE-BEAD depends on them at every speed."
     calibrates: [glue_on_delay_ms, glue_off_delay_ms]
@@ -34,6 +37,7 @@ tests:
     est_cost_usd: 400
     status: planned
   - id: PT-05
+    needed_by_gate: G2
     title: "Sheet slip acceleration on vacuum plate"
     purpose: "Calibrates sheet_slip_accel_mm_s2 used by PROD-CARRY."
     calibrates: [sheet_slip_accel_mm_s2]
@@ -42,6 +46,7 @@ tests:
     est_cost_usd: 150
     status: planned
   - id: PT-06
+    needed_by_gate: G2
     title: "Double-sheet pick rate"
     purpose: "Verifies REQ-PROC-005. Not simulatable."
     method: "Mock-up picks 2,000 sheets per stock with the planned separation aid (air knife / corner fingers). Count doubles with a thickness gauge or ultrasonic double-sheet sensor."
@@ -49,6 +54,7 @@ tests:
     est_cost_usd: 300
     status: planned
   - id: PT-07
+    needed_by_gate: G2
     title: "HOLDOUT: registration at max speed on the mock-up"
     purpose: "Validates the calibrated sim's predicted registration error. Not used for calibration."
     method: "Run the real cam tables on the mock-up at 3,000 cph, place onto a fixed target, measure edge position with a dial indicator, 100 cycles. Compare mean and spread to the sim prediction."
@@ -57,6 +63,7 @@ tests:
     holdout: true
     status: planned
   - id: PT-08
+    needed_by_gate: G2
     title: "Sheet bending stiffness (cantilever droop)"
     purpose: "Calibrates sheet_bending_stiffness_mNm used by SHEET-DYN (overhang droop -> glue gap, clearances)."
     calibrates: [sheet_bending_stiffness_mNm]
@@ -65,6 +72,7 @@ tests:
     est_cost_usd: 0
     status: planned
   - id: PT-09
+    needed_by_gate: G2
     title: "Overhang dynamics on the mock-up (high-speed video)"
     purpose: "Calibrates damping and drag; checks for edgewise flutter the model cannot predict."
     calibrates: [sheet_damping_ratio, sheet_drag_coefficient]
@@ -73,6 +81,7 @@ tests:
     est_cost_usd: 0
     status: planned
   - id: PT-10
+    needed_by_gate: G3
     title: "Bench axis: real X drive train running the generated cam"
     calibrates: [x_following_error_mm]
     purpose: "Unit test of one real axis before integration: following error, motor current vs. BOM-SIZING prediction, belt behaviour. Parts are reused in the machine."
@@ -82,6 +91,7 @@ tests:
     acceptance: "following error at place < 0.1 mm; peak/RMS torque within 15% of BOM-SIZING prediction (holdout for BOM-SIZING)"
     status: planned
   - id: PT-12
+    needed_by_gate: G3
     title: "Bead sensor detection reliability"
     purpose: "Verifies REQ-PROC-009 on production stock and adhesive."
     method: "Sensor on the glue-pass mock-up: 500 good beads, 100 thin, 100 missing, at min/max speed. Count misses and false alarms."
@@ -90,6 +100,7 @@ tests:
     acceptance: "0 missed of 100 missing; < 0.5% false alarms"
     status: planned
   - id: PT-13
+    needed_by_gate: G3
     title: "Binder interface timing"
     purpose: "Confirms when the binder's clamp-occupied signal becomes valid and its latency (IF-BOOK-PRESENT)."
     method: "With the binder running empty and with books: log the binder encoder and the handshake output on a USB logic analyzer at three speeds; get the vendor ICD in parallel."
@@ -97,6 +108,7 @@ tests:
     est_cost_usd: 0
     status: planned
   - id: PT-11
+    needed_by_gate: G2
     title: "Sheet registration against the plate edge stop"
     purpose: "Calibrates plate_registration_mm, the largest contributor to STK-REGISTRATION."
     calibrates: [plate_registration_mm]

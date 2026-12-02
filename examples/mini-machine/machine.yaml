@@ -1,0 +1,29 @@
+# Reference machine: the smallest thing that shows every machine-level feature. Two stations hand a sheet
+# along a line and into a host binder. Not a real design: the stations are deliberately simple.
+machine:
+  id: MINI
+  name: "Mini reference line (feed -> transfer -> binder)"
+  market: US                       # selects the standards: NFPA 79, UL 508A, OSHA, ANSI B11 (mdf-safety skill)
+formats: [small, large]            # every station defines these as params.yaml variants
+stations:
+  - {id: feed,     path: stations/feed,     origin_mm: [0, 0],   phase_deg: 0}
+  - {id: transfer, path: stations/transfer, origin_mm: [300, 0], phase_deg: 135,
+     description: "station angle = machine angle + 135: it picks at machine angle 230, after the feed has lifted"}
+modes:
+  production:
+    description: "normal running, slaved to the binder"
+    speeds: {speed_min_cph: 1000, speed_nom_cph: 2000, speed_max_cph: 3000}
+  setup:
+    description: "setter at the open machine with hold-to-run: reduced speed"
+    speeds: {speed_min_cph: 100, speed_nom_cph: 200, speed_max_cph: 300}
+handoffs:
+  - {id: M-HO-FEED-TRANSFER, text: "the feed puts the sheet down where the transfer picks it up",
+     from: {station: feed, port: place}, to: {station: transfer, port: pick}, tol_mm: 0.3}
+checks:
+  - id: M-SETUP-SPEED
+    text: "setup mode runs at no more than 300 cycles/h"
+    expr: "mode.speed_max_cph <= 300"
+    modes: [setup]
+  - id: M-BINDER-RATE
+    text: "the line never asks for more sheets per hour than the binder can take"
+    expr: "mode.speed_max_cph <= station.transfer.param.binder_max_cph"

@@ -1,0 +1,23 @@
+machine: "Mini reference line"
+requirements:
+  - id: M-REQ-PROC-001
+    text: "The sheet is handed from feed to transfer within 0.3 mm."
+    category: process
+    verification: {method: check, ref: M-HO-FEED-TRANSFER}
+  - id: M-REQ-PERF-001
+    text: "In production the line runs from 1000 to 3000 sheets per hour, every format."
+    category: performance
+    verification: {method: stations}
+  - id: M-REQ-SAFE-001
+    text: "In setup mode the line runs at no more than 300 sheets per hour."
+    category: safety
+    modes: [setup]
+    verification: {method: check, ref: M-SETUP-SPEED}
+  - id: M-REQ-PROC-002
+    text: "The binder clamp closes only after the transfer has released the sheet, with 20 ms to spare."
+    category: process
+    verification: {method: check, ref: T-CLAMP-AFTER-RELEASE}
+  - id: M-REQ-PROC-003
+    text: "The transfer has left the hand-over area before the feed brings the next sheet down."
+    category: process
+    verification: {method: check, ref: T-TRANSFER-CLEAR}

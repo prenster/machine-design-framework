@@ -1,0 +1,22 @@
+# Times are worked out at every speed of every mode, at both ends of the binder signal latency.
+clocks:
+  binder:
+    description: "the binder sends book-present as our transfer passes 180 deg; we see it 5-25 ms late"
+    tie: {station: transfer, at_deg: 180}
+    latency_ms: [5, 25]
+events:
+  transfer_release: {station: transfer, valve: vacuum, edge: off}
+  transfer_leaves:  {station: transfer, from_deg: 60, to_deg: 140, note: "x stroke away from the hand-over"}
+  feed_descends:    {station: feed, from_deg: 140, to_deg: 165, note: "z down onto the hand-over table"}
+  binder_clamp:     {clock: binder, at_deg: 30, duration_ms: 150, note: "clamp closes 30 binder-degrees after book present"}
+relations:
+  - id: T-CLAMP-AFTER-RELEASE
+    text: "binder clamp closes after the sheet is released"
+    first: {event: transfer_release, edge: end}
+    then: {event: binder_clamp, edge: start}
+    min_gap_ms: 20
+  - id: T-TRANSFER-CLEAR
+    text: "transfer is out of the hand-over area before the feed brings the next sheet down"
+    first: {event: transfer_leaves, edge: end}
+    then: {event: feed_descends, edge: start, cycle: 1}
+    min_gap_ms: 50

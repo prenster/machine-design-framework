@@ -1,0 +1,7 @@
+# Open questions for the chief engineer. Answered ones cite the decision that answered them.
+questions:
+  - id: Q-001
+    text: "Does the binder give a book-present signal we can tie to, and how late can it be (ms)?"
+    why: "the binder latency range sets T-CLAMP-AFTER-RELEASE; 5-25 ms is a guess"
+    blocks: G2
+    status: open

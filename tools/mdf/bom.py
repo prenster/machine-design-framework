@@ -48,7 +48,7 @@ def _spec(part: dict, key: str):
 
 
 def parts_by_id(proj: Project) -> dict:
-    return {p["id"]: p for p in proj.data["bom"]["parts"]}
+    return {p["id"]: p for p in (proj.data.get("bom") or {}).get("parts", [])}
 
 
 # -------------------------------------------------------------- interfaces

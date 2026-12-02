@@ -28,3 +28,12 @@ description: Design or change the machine cycle (timing) diagram - axis motion l
 
 ## Done
 `make verify` with no FAIL, then hand the chief engineer the cycle chart and the list of timing margins at min/max speed.
+
+## Timing beyond one product on one master: `timing.yaml`
+The cycle diagram covers one product over 0-360 deg. Whenever something depends on the previous or next
+product ("the next feed waits for the plate to return"), on another station, or on another master (the
+binder's clamp, seen through a sensor with latency), declare events and relations in `timing.yaml` (machine
+folder, or a station's own) and let the T- checks compute the margin in ms at every speed, format and mode.
+Never settle such a question by hand arithmetic. Label the latency range's `source` like any number.
+Operating modes: speeds and settings per mode live in `machine.yaml` `modes:`; a segment, valve or relation
+that exists in one mode only carries `modes: [...]`.

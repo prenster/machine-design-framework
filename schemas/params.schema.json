@@ -102,6 +102,19 @@
           "type": "number"
         }
       }
+    },
+    "modes": {
+      "type": "object",
+      "description": "Operating modes (station-level overrides). Machine-wide modes live in machine.yaml; verify runs every mode x every variant.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": [
+            "number",
+            "string"
+          ]
+        }
+      }
     }
   }
 }

@@ -327,3 +327,150 @@ def test_old_lock_upgrades_keeping_approval_but_not_over_a_change(tmp_path):
     assert check_lock(load(dst, "nominal"))[0].status == PASS
     assert "approval kept (Jake)" in upgrade_lock(load(dst))
     assert check_lock(load(dst, "nominal"))[0].status == PASS
+
+
+# ---------------------------------------------------------------- machine level (mini-machine example)
+MINI = ROOT / "examples" / "mini-machine"
+
+
+def _mini(tmp_path, edits=None):
+    dst = tmp_path / "mini"
+    shutil.copytree(MINI, dst, ignore=shutil.ignore_patterns("build"))
+    for rel, (old, new) in (edits or {}).items():
+        f = dst / rel
+        t = f.read_text()
+        assert old in t, (rel, old)
+        f.write_text(t.replace(old, new))
+    return dst
+
+
+def _run(argv, capsys):
+    from mdf.__main__ import main
+    rc = main(argv)
+    return rc, capsys.readouterr().out
+
+
+def test_machine_verify_one_verdict_and_reuse(tmp_path, capsys):
+    m = _mini(tmp_path)
+    rc, out = _run(["verify", str(m)], capsys)
+    assert rc == 0 and "OVERALL MACHINE VERDICT: WARN" in out
+    assert "[PASS] M-HO-FEED-TRANSFER" in out and "[PASS] REQ-ALLOC" in out
+    rc, out = _run(["verify", str(m)], capsys)
+    assert out.count("reusing WARN") == 2                     # nothing changed: stations not re-run
+    from mdf.integrity import claimcheck
+    assert claimcheck(m)[0]
+    (m / "machine.yaml").write_text((m / "machine.yaml").read_text().replace("speed_max_cph: 3000", "speed_max_cph: 3200"))
+    assert not claimcheck(m)[0]                               # machine verdict stale
+    assert not claimcheck(m / "stations" / "feed")[0]         # station reads the mode speeds: stale too
+    rc, out = _run(["verify", str(m)], capsys)
+    assert "reusing" not in out and "3200 cph" in out
+
+
+def test_machine_comment_edit_does_not_stale_stations(tmp_path, capsys):
+    from mdf.integrity import inputs_hash
+    m = _mini(tmp_path)
+    h = inputs_hash(m / "stations" / "feed")
+    (m / "machine.yaml").write_text("# a comment\n" + (m / "machine.yaml").read_text()
+                                    .replace('description: "normal running, slaved to the binder"',
+                                             'description: "normal running"'))
+    assert inputs_hash(m / "stations" / "feed") == h
+
+
+def test_modes_set_speeds_and_filter_items(tmp_path):
+    m = _mini(tmp_path)
+    p = load(m / "stations" / "feed", "small", "setup")
+    assert [c for _, c in p.speeds] == [100, 200, 300]
+    ids = {r["id"] for r in p.machine["requirements"]}
+    assert "M-REQ-SAFE-001" in ids                            # raw machine list; filtering happens per use
+    from mdf.project import _filter_modes
+    assert "M-REQ-SAFE-001" not in {r["id"] for r in _filter_modes(p.machine["requirements"], "production")}
+
+
+def test_requirement_copies_and_broken_refs_are_caught(tmp_path):
+    from mdf.checks import check_req_refs
+    m = _mini(tmp_path)
+    (m / "stations" / "feed" / "requirements.yaml").write_text("""station: feed
+requirements:
+  - id: REQ-PERF-001
+    implements: M-REQ-PERF-001
+    text: "pasted copy"
+    category: performance
+    verification: {method: review}
+  - id: REQ-PERF-002
+    implements: M-REQ-PERF-009
+    verification: {method: review}
+  - id: REQ-PROC-009
+    text: "In production the line runs from 1000 to 3000 sheets per hour, every format."
+    category: performance
+    verification: {method: review}
+""")
+    r = check_req_refs(load(m / "stations" / "feed", "small", "production"))[0]
+    assert r.status == FAIL
+    txt = " ".join(r.details)
+    assert "repeats the text of M-REQ-PERF-001" in txt and "M-REQ-PERF-009, which is not" in txt
+    assert "REQ-PROC-009 reads like a copy of machine requirement M-REQ-PERF-001" in txt
+
+
+def test_cross_cycle_timing_conflict_is_caught_at_max_speed_only(tmp_path, capsys):
+    m = _mini(tmp_path, {"timing.yaml": ("    min_gap_ms: 50", "    min_gap_ms: 500")})
+    rc, out = _run(["verify", str(m)], capsys)
+    line = next(ln for ln in out.splitlines() if "T-TRANSFER-CLEAR" in ln and "production/small" in ln)
+    assert line.startswith("[FAIL]") and "3000 cph" in line and "-50.0 ms" in line   # 450 ms gap, 500 needed
+    setup = next(ln for ln in out.splitlines() if "T-TRANSFER-CLEAR" in ln and "setup/small" in ln)
+    assert not setup.startswith("[FAIL]")                     # slow mode has the time
+
+
+def test_binder_latency_is_reported_as_a_guess(tmp_path, capsys):
+    m = _mini(tmp_path)
+    rc, out = _run(["verify", str(m)], capsys)
+    i = out.index("T-CLAMP-AFTER-RELEASE [production/small]")
+    assert "binder latency 5-25 ms" in out[i:i + 400]
+
+
+def test_station_to_station_handoff_offset_is_caught(tmp_path, capsys):
+    m = _mini(tmp_path, {"machine.yaml": ("origin_mm: [300, 0]", "origin_mm: [301, 0]")})
+    rc, out = _run(["verify", str(m)], capsys)
+    assert rc == 1 and "[FAIL] M-HO-FEED-TRANSFER" in out and "off by +1.00 mm along" in out
+
+
+def test_gate_lists_what_is_owed_and_never_passes(tmp_path, capsys):
+    m = _mini(tmp_path)
+    _run(["verify", str(m)], capsys)
+    rc, out = _run(["gate", "G2", str(m)], capsys)
+    assert "does not pass the gate" in out and "Q-001" in out and "feed:PT-01" in out
+    assert "OWED BEFORE G2" in out and "passed" not in out.lower().replace("does not pass", "")
+
+
+def test_hook_finds_nested_stations_and_their_machine(tmp_path, monkeypatch):
+    from mdf.integrity import projects_for_files
+    m = _mini(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    got = {str(p) for p in projects_for_files(["mini/stations/feed/cycle.yaml"])}
+    assert got == {"mini/stations/feed", "mini"}
+
+
+def test_tests_md_is_generated_with_purchase_and_settled_checks(tmp_path, capsys):
+    m = _mini(tmp_path)
+    _run(["verify", str(m)], capsys)
+    t = (m / "TESTS.md").read_text()
+    assert "GENERATED" in t and "feed:PT-02" in t and "yes: sheet samples" in t
+    st = (m / "stations" / "feed" / "TESTS.md").read_text()
+    assert "PT-01" in st and "PROD-PLACE" in st
+
+
+def test_stale_number_in_a_note_is_flagged(tmp_path):
+    import subprocess
+    from mdf.textlint import check_text_numbers
+    dst = tmp_path / "feed"
+    shutil.copytree(MINI / "stations" / "feed", dst, ignore=shutil.ignore_patterns("build"))
+    p = dst / "params.yaml"
+    p.write_text(p.read_text().replace("stroke_mm:     {value: 300, unit: mm, source: requirement}",
+                                       'stroke_mm:     {value: 300, unit: mm, source: requirement, '
+                                       'note: "300 mm reaches the hand-over table"}'))
+    git = lambda *a: subprocess.run(["git", *a], cwd=dst, capture_output=True, check=True)  # noqa: E731
+    git("init", "-q")
+    git("-c", "user.email=t@t", "-c", "user.name=t", "add", ".")
+    git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base")
+    p.write_text(p.read_text().replace("{value: 300, unit: mm", "{value: 320, unit: mm"))
+    r = check_text_numbers(load(dst, "small"))[0]
+    assert r.status == "WARN" and "changed from 300 to 320" in r.details[0]

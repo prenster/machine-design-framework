@@ -53,7 +53,13 @@ def _content(f: Path) -> bytes:
     return f.read_bytes().replace(b"\r\n", b"\n")
 
 
+MACHINE_CONTEXT = ("machine.yaml", "requirements.yaml", "decisions.yaml")   # what a station reads from its machine
+
+
 def inputs_hash(root: Path) -> str:
+    """Fingerprint of what the checks read: the project's files, plus (for a station inside a machine) the
+    machine-level files it depends on (modes, referenced requirements, decisions)."""
+    root = Path(root)
     h = hashlib.sha256()
     files = sorted({f for g in INPUT_GLOBS for f in root.glob(g) if "build" not in f.parts})
     for f in files:
@@ -61,16 +67,69 @@ def inputs_hash(root: Path) -> str:
             continue
         h.update(f.relative_to(root).as_posix().encode())
         h.update(_content(f))
+    if not (root / "machine.yaml").exists():
+        from .project import find_machine
+        m = find_machine(root)
+        if m is not None:
+            for name in MACHINE_CONTEXT:
+                if (m / name).exists():
+                    h.update(f"machine/{name}".encode())
+                    h.update(_content(m / name))
     return h.hexdigest()
 
 
-def write_verify_record(root: Path, out: Path, verdict: str, results) -> Path:
-    rec = {"inputs_sha256": inputs_hash(root), "verdict": verdict,
+def tool_hash() -> str:
+    """Fingerprint of the framework code and schemas: a result computed by other code is not reused."""
+    h = hashlib.sha256()
+    base = Path(__file__).resolve().parents[2]
+    for f in sorted([*(base / "tools" / "mdf").glob("*.py"), *(base / "schemas").glob("*.json")]):
+        h.update(f.name.encode())
+        h.update(f.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()
+
+
+def result_rows(results) -> list[dict]:
+    return [{"check": r.check_id, "status": r.status, "speed": r.speed, "summary": r.summary,
+             "mode": r.data.get("mode"), "variant": r.data.get("variant"),
+             "unproven": r.data.get("unproven", [])} for r in results]
+
+
+def write_verify_record(root: Path, out: Path, verdict: str, results, runs=None, extra: dict | None = None) -> Path:
+    statuses = sorted({r.status for r in results})
+    rec = {"inputs_sha256": inputs_hash(root), "tool_sha256": tool_hash(), "verdict": verdict,
            "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-           "checks": {s: sum(1 for r in results if r.status == s) for s in (PASS, WARN, FAIL)}}
+           "runs": runs or [],
+           "checks": {s: sum(1 for r in results if r.status == s) for s in statuses},
+           "results": result_rows(results)}
+    if extra:
+        rec.update(extra)
     path = out / "verify.json"
-    path.write_text(json.dumps(rec, indent=2))
+    path.write_text(json.dumps(rec, indent=1))
     return path
+
+
+def last_record(root: Path) -> dict | None:
+    p = Path(root) / "build" / "verify.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def projects_for_files(files) -> list[Path]:
+    """Every station (folder with cycle.yaml) and machine (folder with machine.yaml) containing one of the files.
+    A changed station also makes its machine's verdict stale, so both are checked."""
+    out = []
+    for f in files:
+        p = Path(f).resolve()
+        if p.name in ("verify.json",) or "build" in p.parts:
+            continue
+        for d in [p.parent, *p.parent.parents]:
+            if (d / "cycle.yaml").exists() and (d / "params.yaml").exists() and d not in out:
+                out.append(d)
+            if (d / "machine.yaml").exists() and d not in out:
+                out.append(d)
+            if (d / ".git").exists():
+                break
+    cwd = Path.cwd().resolve()
+    return [d.relative_to(cwd) if d.is_relative_to(cwd) else d for d in out]
 
 
 def claimcheck(root: Path) -> tuple[bool, str]:
@@ -78,7 +137,12 @@ def claimcheck(root: Path) -> tuple[bool, str]:
     if not rec_path.exists():
         return False, f"{root}: never verified - run `make verify P={root}`"
     rec = json.loads(rec_path.read_text())
-    if rec["inputs_sha256"] != inputs_hash(root):
+    if (root / "machine.yaml").exists():
+        from .machine import machine_inputs_hash
+        current = machine_inputs_hash(root)
+    else:
+        current = inputs_hash(root)
+    if rec["inputs_sha256"] != current:
         return False, f"{root}: inputs changed since the last verify ({rec['time_utc']}) - re-run verify before claiming"
     expect_fail = (root / ".mdf-expect-fail").exists()
     if rec["verdict"] == FAIL and not expect_fail:
@@ -91,6 +155,13 @@ LOCK_FORMAT = 2   # 2: free text (why/note/reason...) is not part of a check def
 
 
 def _raw_sections(proj, fmt: int = LOCK_FORMAT) -> dict:
+    if getattr(proj, "is_machine", False):
+        sec = json.loads(json.dumps(_machine_sections(proj), default=str))
+        return strip_text(sec)
+    return _station_sections(proj, fmt)
+
+
+def _station_sections(proj, fmt: int = LOCK_FORMAT) -> dict:
     """Check definitions as written (expressions unevaluated, no variant overrides): one lock for all variants."""
     d = {k: v for k, v in proj.raw.items()} if proj.raw else proj.data
     lay = d["layout"]
@@ -99,7 +170,8 @@ def _raw_sections(proj, fmt: int = LOCK_FORMAT) -> dict:
         "layout.ports": lay.get("ports"),
         "layout.handoffs": lay.get("handoffs"),
         "layout.glue.spec": {k: v for k, v in (lay.get("glue") or {}).items() if k in ("bead", "gap")},
-        "requirements": [{k: r[k] for k in ("id", "text", "verification")} for r in d["requirements"]["requirements"]],
+        "requirements": [{k: r[k] for k in ("id", "text", "implements", "modes", "verification") if k in r}
+                         for r in d["requirements"]["requirements"]],
         "params.requirement": {k: v["value"] for k, v in d["params"]["params"].items() if v.get("source") == "requirement"},
         "sil.expectations": [{"id": s["id"], "speeds": s.get("speeds"), "cycles": s["cycles"],
                               "inject": s.get("inject"), "expect": s["expect"]}
@@ -116,6 +188,8 @@ def _raw_sections(proj, fmt: int = LOCK_FORMAT) -> dict:
                               for s in d.get("interfaces", {}).get("signals", [])],
         "variants": d["params"].get("variants"),
     }
+    sec["modes"] = (d["params"].get("modes") if isinstance(d.get("params"), dict) else None)
+    sec["timing"] = d.get("timing")
     sec = json.loads(json.dumps(sec, default=str))
     return strip_text(sec) if fmt >= 2 else sec
 
@@ -144,7 +218,27 @@ TITLES = {
     "acceptances": "Results the chief engineer has accepted",
     "interfaces.timing": "Host-machine signal timing budget",
     "variants": "Product size variants every check runs for",
+    "modes": "Operating modes (speeds and settings per mode)",
+    "timing": "Timing across cycles, stations and clocks (events and required gaps)",
+    "machine.requirements": "Machine requirements and how each is verified",
+    "machine.formats": "Product formats every station must handle",
+    "machine.handoffs": "Hand-overs between stations: where, and how precisely",
+    "machine.checks": "Machine-level rules (cross-station formulas)",
 }
+
+
+def _machine_sections(mp) -> dict:
+    d = mp.raw
+    m = d.get("machine") or {}
+    return {
+        "machine.requirements": [{k: r[k] for k in ("id", "text", "modes", "verification") if k in r}
+                                 for r in (d.get("requirements") or {}).get("requirements", [])],
+        "machine.formats": m.get("formats"),
+        "modes": m.get("modes"),
+        "machine.handoffs": m.get("handoffs"),
+        "machine.checks": m.get("checks"),
+        "timing": d.get("timing"),
+    }
 
 
 def _diff(a, b, path="", out=None):
@@ -247,7 +341,18 @@ def check_lock(proj) -> list[CheckResult]:
 
 # ----------------------------------------------------------------- decisions
 def _decisions(proj) -> list[dict]:
-    return (proj.data.get("decisions") or {}).get("decisions") or []
+    """Decisions in force for a project: its own, plus its machine's (one numbering per machine)."""
+    own = (proj.data.get("decisions") or {}).get("decisions") or []
+    mach = (getattr(proj, "machine", None) or {}).get("decisions") or []
+    return list(mach) + list(own)
+
+
+def decisions_path(proj) -> Path:
+    """Where `mdf decide` writes: the machine's decisions.yaml when the project sits in a machine."""
+    m = getattr(proj, "machine", None)
+    if m:
+        return Path(m["root"]) / "decisions.yaml"
+    return proj.root / "decisions.yaml"
 
 
 def lock_state(proj) -> list[tuple[str, str, str]]:
@@ -277,7 +382,7 @@ def lock_state(proj) -> list[tuple[str, str, str]]:
 def record_decision(proj, by: str, said: str, meaning: str, unlocks: list[str], params: list[str],
                     requirements: list[str], recorded_by: str = "claude") -> tuple[dict, list[str]]:
     """Append a decision to decisions.yaml (append-only text edit, comments preserved). Returns (entry, report)."""
-    path = proj.root / "decisions.yaml"
+    path = decisions_path(proj)
     path_lock = proj.root / "checks.lock"
     lock = yaml.safe_load(path_lock.read_text()) if path_lock.exists() else {}
     old_vals = lock.get("values", {})

@@ -1,0 +1,18 @@
+tests:
+  - id: PT-01
+    title: "Vacuum build and release time on the bench"
+    purpose: "settle the assumed vacuum on/off delays"
+    method: "pressure sensor on the cup, scope the valve signal against the pressure; 50 cycles"
+    est_cost_usd: 0
+    needs_purchase: false
+    needed_by_gate: G2
+    status: planned
+  - id: PT-02
+    title: "Sheet slip on the vacuum plate"
+    purpose: "settle how hard the plate may accelerate before the sheet slides"
+    method: "plate on the servo, raise acceleration until the sheet moves; video at 240 fps"
+    est_cost_usd: 40
+    needs_purchase: true
+    purchase: "sheet samples of each format and a pack of vacuum cups"
+    needed_by_gate: G2
+    status: planned

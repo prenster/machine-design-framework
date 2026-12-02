@@ -1,0 +1,30 @@
+# picks from the hand-over table, puts the sheet into the binder
+axes:
+  x:
+    type: servo
+    actuation_reason: "stroke changes with the line layout; reference example"
+    vmax: 4000
+    amax: 60000
+    segments:
+      - {law: dwell, from: 0,   to: 60,  at: 0}
+      - {law: poly5, from: 60,  to: 140, s0: 0, s1: "=stroke_mm", v0: 0, v1: 0}
+      - {law: dwell, from: 140, to: 220, at: "=stroke_mm"}
+      - {law: poly5, from: 220, to: 320, s0: "=stroke_mm", s1: 0, v0: 0, v1: 0}
+      - {law: dwell, from: 320, to: 360, at: 0}
+  z:
+    type: servo
+    actuation_reason: "reference example"
+    vmax: 2000
+    amax: 60000
+    segments:
+      - {law: dwell, from: 0,   to: 30,  at: 0}
+      - {law: poly5, from: 30,  to: 60,  s0: 0, s1: 20, v0: 0, v1: 0}
+      - {law: dwell, from: 60,  to: 140, at: 20}
+      - {law: poly5, from: 140, to: 165, s0: 20, s1: 0, v0: 0, v1: 0}
+      - {law: dwell, from: 165, to: 195, at: 0}
+      - {law: poly5, from: 195, to: 215, s0: 0, s1: 20, v0: 0, v1: 0}
+      - {law: dwell, from: 215, to: 325, at: 20}
+      - {law: poly5, from: 325, to: 350, s0: 20, s1: 0, v0: 0, v1: 0}
+      - {law: dwell, from: 350, to: 360, at: 0}
+valves:
+  vacuum: {"on": 5, "off": 170, on_delay: vac_on_delay_ms, off_delay: vac_off_delay_ms, kind: vacuum}

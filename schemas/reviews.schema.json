@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gate-review findings (from the gate-reviewer agent and the chief engineer)",
+  "type": "object",
+  "properties": {"findings": {"type": "array", "items": {"type": "object", "required": ["id", "gate", "severity", "text", "status"],
+    "additionalProperties": false, "properties": {
+      "id": {"type": "string", "pattern": "^R-[0-9]{3,}$"}, "gate": {"enum": ["G0", "G1", "G2", "G3", "G4", "G5"]},
+      "severity": {"enum": ["blocker", "major", "minor"]}, "text": {"type": "string"}, "where": {"type": "string"},
+      "status": {"enum": ["open", "closed"]}, "closed_by": {"type": "string", "description": "commit, decision or check that closed it"},
+      "date": {"type": "string"}}}}}
+}

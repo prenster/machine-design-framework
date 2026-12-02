@@ -1,0 +1,9 @@
+station: "Feed: stack to hand-over table"
+requirements:
+  - id: REQ-PERF-001
+    implements: M-REQ-PERF-001
+    verification: {method: check, ref: [CYC-LIMITS, PROD-PICK, PROD-PLACE]}
+  - id: REQ-PROC-001
+    text: "The sheet is put down on the hand-over table within 0.2 mm."
+    category: process
+    verification: {method: check, ref: PROD-PLACE}

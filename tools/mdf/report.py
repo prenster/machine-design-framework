@@ -45,7 +45,8 @@ def traceability(proj: Project, results: list[CheckResult]) -> list[dict]:
                     status, note = FAIL, f"{ref} result: {t.get('result')}"
         else:
             status, note = "REVIEW", "needs chief-engineer review"
-        rows.append({"id": req["id"], "text": req["text"], "method": v["method"],
+        from .textlint import render
+        rows.append({"id": req["id"], "text": render(req["text"], proj), "method": v["method"],
                      "refs": ", ".join(refs), "status": status, "note": note})
     return rows
 
@@ -57,7 +58,8 @@ def assumption_audit(proj: Project) -> list[dict]:
         src = p.get("source")
         if src in ("user_estimate", "user_confirmed"):
             did = p.get("decision")
-            dec = {d["id"]: d for d in (proj.data.get("decisions") or {}).get("decisions", [])}.get(did)
+            from .integrity import _decisions
+            dec = {d["id"]: d for d in _decisions(proj)}.get(did)
             if not dec:
                 rows.append({"param": name, "value": p["value"], "unit": p.get("unit", ""), "status": FAIL,
                              "note": f"{src} must cite a recorded decision (decisions.yaml); {did or 'none'} not found"})
