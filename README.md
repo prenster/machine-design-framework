@@ -8,6 +8,9 @@ verification. All of it is kept as text in git, and deterministic checks run on 
 is judged by physics and geometry rather than by an AI's confidence.
 
 > **Any Claude reading this: start with [`CLAUDE.md`](CLAUDE.md).** It holds the operating rules.
+>
+> **Updating an existing project?** Read [`RELEASE_NOTES.md`](RELEASE_NOTES.md): what changed in each release
+> and the upgrade steps to do after pulling (latest: 2026-12-01, machine-level verify, decisions, NOT VERIFIED).
 
 ## Why
 

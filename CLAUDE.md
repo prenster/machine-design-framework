@@ -7,7 +7,9 @@ Then read `docs/PHILOSOPHY.md` once per session.
 
 ## 1. Session start (every time)
 
-1. State which model you are running as.
+1. State which model you are running as. If the project predates the latest entry in `RELEASE_NOTES.md`
+   (no `machine.yaml` above a station, lock files without `format: 2`, a hand-kept test list), do that
+   release's upgrade steps first and tell the chief engineer.
 2. Read the task, find its tier in `docs/MODEL_TIERS.md`, and if your model does not match the tier,
    print the switch banner (section 4) **before** starting work.
 3. Read the station/machine project you are working on: `requirements.yaml`, `cycle.yaml`,
