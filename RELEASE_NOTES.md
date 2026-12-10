@@ -6,6 +6,16 @@ show the chief engineer each step's result.
 
 ---
 
+## 2026-12-10: controller sizing
+
+SEW MOVI-C is no longer the default for every machine. A small machine may use a smaller, cheaper catalog
+controller if Claude can program it from text in git. See `docs/TOOLCHAIN.md`, "Controller size: match the
+machine", and the `mdf-controls` skill.
+
+**Upgrading:** nothing to do for existing projects.
+
+---
+
 ## 2026-12-01: field-report release (commits 119c45e, 098b6c8)
 
 Fixes from a week of use on a real four-section bookbinding machine.

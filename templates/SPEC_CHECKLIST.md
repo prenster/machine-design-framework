@@ -35,7 +35,7 @@ ranges and the condition they apply under.
 
 ## Machine preferences and constraints
 - [ ] Actuation preference (default: mechanical cam > servo > pneumatic) and any exceptions
-- [ ] Controller platform (e.g. SEW MOVI-C), HMI, preferred vendors, spares already stocked
+- [ ] Controller platform (SEW MOVI-C for a large machine; a smaller catalog controller Claude can program from text for a small one, see `docs/TOOLCHAIN.md`), HMI, preferred vendors, spares already stocked
 - [ ] Safety: who signs off, applicable standards (OSHA 1910 Subpart O, ANSI B11, NFPA 79; CE if exported)
 - [ ] Noise limits; guarding/visibility preferences
 - [ ] Maintenance: who maintains, tools available, lubrication/cleaning intervals acceptable
