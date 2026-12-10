@@ -8,7 +8,12 @@ description: Controls design - IEC 61131-3 PLC code, SEW MOVI-C / MOVISUITE / MO
 - Motion and valve timing: `cycle.yaml` only. Cam tables are generated from it. Never hand-tune cams in the drive and leave the repo stale - export and commit.
 - I/O: `electrical/io_list.yaml`.
 
-## SEW MOVI-C stack
+## Platform choice
+SEW MOVI-C is for large industrial machines. A small machine may use a smaller, cheaper catalog controller, as
+long as Claude can program it from text in git (`docs/TOOLCHAIN.md`, "Controller size"). Record the choice as a
+decision; do not default to SEW on a bench-size machine without asking.
+
+## SEW MOVI-C stack (large machines)
 - Motion: MOVIKIT modules (MultiMotion / Camming) - parameterize, don't program, where a module exists.
 - Sequencing, interlocks, faults: IEC 61131-3 Structured Text on the MOVI-C CONTROLLER.
 - MOVISUITE is GUI-only: Claude generates import files (cam tables, parameter sets, code); the human imports and commissions. Confirm import formats with SEW for the installed version.

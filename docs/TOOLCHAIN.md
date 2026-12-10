@@ -29,6 +29,24 @@ Claude can turn anything in the repo into something viewable in a browser:
 For local, offline 3D viewing of STEP files, any free STEP viewer works: FreeCAD, Open Cascade CAD
 Assistant, or eDrawings Viewer (Windows). You only need one.
 
+## Controller size: match the machine
+
+Decision by Jake, 2026-12-10: "we only need sew if its like a big industrial machine ... if the build only
+requires something cheaper and smaller then thats fine as long as claude can program it".
+
+- **Large industrial machine** (multi-axis camming, line integration with a host, several stations on one
+  master): SEW MOVI-C / MOVISUITE, as below.
+- **Small machine** (a bench or stand-alone unit with one or two simple axes, e.g. a stepper feed and a
+  single-revolution knife): a smaller, cheaper catalog controller and drive is fine.
+- **The condition is that Claude can program it.** The program must be text or code in git (rule 2):
+  IEC 61131-3 Structured Text or another text language. A controller that can only be programmed by
+  clicking in a vendor GUI does not qualify.
+- Still catalog parts (rule 6), still one master cycle in `cycle.yaml` (rule 1), and safety functions still run
+  on a safety relay or safety controller, never in the standard program.
+- Record the choice and its reason as a decision in the machine's `decisions.yaml`. If the chosen language is
+  outside the ST subset the SIL transpiler reads, say so: those parts of the program are NOT VERIFIED by SIL
+  and need a bench test instead.
+
 ## SEW-Eurodrive MOVI-C / MOVISUITE
 
 - MOVISUITE is free, Windows-only and GUI-driven. Claude does not operate it day to day.
